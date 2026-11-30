@@ -33,8 +33,6 @@ main > .rp-sec + .rp-sec { margin-top: -4px; }
 .rp-tip { display: none; position: absolute; z-index: 10; left: 0; top: calc(100% + 6px); width: 280px; padding: 10px 12px; border-radius: 8px; background: var(--c-text-strong); color: var(--c-white); font-size: var(--fs-xs); font-weight: 400; line-height: 1.5; text-decoration: none; box-shadow: 0 8px 24px rgba(16,24,40,.18); }
 .rp-tip b { display: block; margin-bottom: 4px; font-weight: 600; color: var(--c-white); font-size: var(--fs-xs); }
 .rp-tip .rp-tip__n { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.15); color: var(--c-border-control); }
-.kg .rp-tip { z-index: 30; white-space: normal; }
-.kg--quality .rp-tip { left: auto; right: -40px; }
 .rp-meter { height: 6px; border-radius: 999px; background: var(--c-bg-page); overflow: hidden; margin-top: 2px; }
 .rp-meter i { display: block; height: 100%; border-radius: inherit; background: var(--adm-primary); }
 .rp-stars { color: var(--c-star); letter-spacing: 1px; font-size: var(--fs-sm); }
@@ -59,7 +57,7 @@ main > .rp-sec + .rp-sec { margin-top: -4px; }
 #table .adm-card, #table > div { overflow-x: auto; }
 #table .adm-table th, #table .adm-table td { font-size: var(--fs-sm); }
 #table .adm-table th.num, #table .adm-table td.num { padding-left: 12px; width: 88px; text-align: right; font-variant-numeric: tabular-nums; }
-#table .adm-table th.w-pass, #table .adm-table td.w-pass { width: 140px; }
+#table .adm-table th.w-pass, #table .adm-table td.w-pass { width: 152px; } /* đủ chỗ chữ + mũi tên sắp */
 #table .adm-table :is(th, td).c-enr { width: 124px; } #table .adm-table :is(th, td).c-act { width: 80px; } #table .adm-table :is(th, td).c-comp { width: 120px; } #table .adm-table :is(th, td).c-hrs { width: 80px; } #table .adm-table :is(th, td).c-csat { width: 72px; }
 #table .adm-table th.t-act, #table .adm-table td.t-act { width: 52px; padding-left: 4px; }
 #table .adm-table td { padding-top: 14px; padding-bottom: 14px; }
@@ -79,48 +77,36 @@ main > .rp-sec + .rp-sec { margin-top: -4px; }
 .rp-x svg { width: 18px; height: 18px; }
 @media (max-width: 1100px) { .rp-cells--4, .rp-cells--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rp-cell { border-left: 0 !important; border-top: 1px solid var(--adm-stroke) !important; } }
 
-/* D-214 (30/11, thay khuôn thẻ D-164 / D-165): vẫn 4 nhóm Courses · Learners · Learning · Quality (D-164), mỗi chỉ số 1 ô cùng khuôn.
-   Nhóm Courses (8/14) + Learners (6/14) hàng trên, Learning + Quality chia đôi hàng dưới. Màu nhóm chỉ ở icon, thanh % mỏng và ô đang chọn;
-   bỏ vạch màu đầu thẻ và vòng tròn. Bấm ô → bảng sắp theo chỉ số đó. Không đổi luật đếm. */
-.kg-grid { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 12px 16px; }
-.kg--courses { grid-column: span 8; } .kg--learners { grid-column: span 6; } .kg--learning, .kg--quality { grid-column: span 7; }
-@media (max-width: 1100px) { .kg-grid > .kg { grid-column: 1 / -1; } }
-.kg { position: relative; --kc: #374bfa; --kt: #eef0fe; background: var(--c-white); border: 1px solid var(--adm-side-line, var(--c-border)); border-radius: 16px; padding: 14px 16px; box-shadow: var(--adm-lift, 0 1px 3px rgba(77,96,122,.08), 0 8px 24px rgba(16,24,40,.06)); display: flex; flex-direction: column; gap: 10px; }
-.kg--courses { --kc: #374bfa; --kt: #eef0fe; }
-.kg--learners { --kc: #0284c7; --kt: #e0f2fe; }
-.kg--learning { --kc: #7c3aed; --kt: #f3e8ff; }
-.kg--quality { --kc: #059669; --kt: #d1fae5; }
-.kg__h { display: flex; align-items: center; gap: 10px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--adm-sub); }
-.kg__h svg { width: 16px; height: 16px; color: var(--kc); }
+/* D-215 (30/11): 10 thẻ chỉ số theo thứ tự sheet "chỉ số báo cáo" của L&D (= sheet KPIs của Excel), lưới 5 × 2. Không số thứ tự, không tiêu đề khối.
+   Thẻ kiểu KPI card: nền trắng, bo 16, viền mảnh, vạch màu mảnh mép trên · tên xám → số lớn → nhãn số liệu nền nhạt chữ đậm cùng màu (tử số / mẫu số gọn).
+   Mỗi thẻ một màu riêng (Hara 30/11), không dùng đỏ; chữ trên nền nhạt ≥ 4.5:1. Không thanh %, không sao, không mũi tên so kỳ trước (D-163). Tên không cắt "…", số thập phân theo BR-RPT-08. "—" rê chuột thấy lý do. Active Learner Rate (5a) là dòng dưới thẻ 5. */
+.kc { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1100px) { .kc { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kc__c { --kc: #4f46e5; --kt: #eef2ff; --kh: #3730a3; container-type: inline-size; position: relative; min-width: 0; display: flex; flex-direction: column; padding: 18px 16px; background: var(--c-white); border: 1px solid var(--adm-side-line, var(--c-border)); border-radius: 16px; box-shadow: inset 0 3px 0 var(--kc); } /* vạch mép trên nằm trong viền, cong theo góc bo của thẻ */
+.kc__c:nth-child(1) { --kc: #4f46e5; --kt: #eef2ff; --kh: #3730a3; } .kc__c:nth-child(2) { --kc: #059669; --kt: #ecfdf5; --kh: #047857; } .kc__c:nth-child(3) { --kc: #ea580c; --kt: #fff7ed; --kh: #c2410c; } .kc__c:nth-child(4) { --kc: #0284c7; --kt: #f0f9ff; --kh: #075985; } .kc__c:nth-child(5) { --kc: #c026d3; --kt: #fdf4ff; --kh: #a21caf; } .kc__c:nth-child(6) { --kc: #0891b2; --kt: #ecfeff; --kh: #0e7490; } .kc__c:nth-child(7) { --kc: #7c3aed; --kt: #f5f3ff; --kh: #6d28d9; } .kc__c:nth-child(8) { --kc: #db2777; --kt: #fdf2f8; --kh: #be185d; } .kc__c:nth-child(9) { --kc: #16a34a; --kt: #f0fdf4; --kh: #15803d; } .kc__c:nth-child(10) { --kc: #d97706; --kt: #fffbeb; --kh: #b45309; } /* thẻ cạnh nhau (ngang, dọc) khác hẳn màu */
+.kc__h { display: flex; align-items: flex-end; min-height: 20px; }
+@container (max-width: 142px) { .kc__h { min-height: 40px; } } /* thẻ quá hẹp: chừa 2 dòng tên để số mọi thẻ vẫn thẳng hàng */
+.kc__h .rp-l { align-self: flex-end; font-size: 13px; font-weight: 500; line-height: 20px; letter-spacing: -.005em; color: var(--adm-sub); text-decoration: none; }
+.kc .rp-l:hover, .kc .rp-l:focus { text-decoration: underline dotted #b6bfcc; }
+.kc .rp-tip { z-index: 30; white-space: normal; }
+.kc__c:nth-child(5n) .rp-tip, .kc__c:nth-child(5n-1) .rp-tip { left: auto; right: -20px; }
+.kc__v { height: 40px; margin-top: 8px; font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -.02em; color: var(--adm-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kc__v small { line-height: 1; margin-left: 3px; font-size: var(--fs-md); font-weight: 500; letter-spacing: 0; color: var(--adm-sub); }
+.kc__v.is-na { color: var(--c-text-muted); font-weight: 500; cursor: help; }
+.kc__cap { min-height: 24px; margin-top: 8px; display: flex; }
+.kc__chip { max-width: 100%; padding: 2px 10px; border-radius: 999px; background: var(--kt); color: var(--kh); font-size: var(--fs-xs); font-weight: 500; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.kc__chip b { font-weight: 700; color: inherit; }
+.kc__chip.is-na { background: var(--c-bg-page); color: var(--c-text-muted); cursor: help; }
 #table .adm-scroll { scrollbar-gutter: auto; } /* 20/11: bảng sát lề phải khung */
-.ka { display: grid; grid-template-columns: minmax(160px, 1.35fr) repeat(var(--n), minmax(0, 1fr)); gap: 8px; flex: 1; }
-@media (max-width: 900px) { .ka { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ka__t--main { grid-column: 1 / -1; } }
-.ka__t { position: relative; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid transparent; border-radius: 12px; background: var(--c-bg-page); }
-.ka__t--main { background: var(--c-white); border-color: var(--adm-stroke); }
-.ka__t[data-sort] { cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
-.ka__t[data-sort]:hover { border-color: var(--kc); }
-.ka__t[data-sort]:focus-visible { outline: 2px solid var(--kc); outline-offset: 2px; }
-.ka__t.is-on { border-color: var(--kc); box-shadow: 0 0 0 3px var(--kt); background: var(--c-white); }
-.ka__go { position: absolute; top: 8px; right: 10px; font-size: var(--fs-xs); font-weight: 700; color: var(--kc); opacity: 0; transition: opacity .15s; }
-.ka__t[data-sort]:hover .ka__go, .ka__t.is-on .ka__go { opacity: 1; }
-.ka__v { font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -.01em; color: var(--adm-text); font-variant-numeric: tabular-nums; }
-.ka__t--main .ka__v { font-size: 28px; line-height: 34px; letter-spacing: -.02em; }
-.ka__v small { margin-left: 3px; font-size: var(--fs-sm); font-weight: 500; color: var(--adm-sub); }
-.ka__v.is-na { color: var(--c-text-muted); font-weight: 500; cursor: help; }
-.ka .rp-l { font-size: var(--fs-xs); font-weight: 500; line-height: 16px; color: var(--c-text-subtle); text-decoration: none; }
-.ka__t--main .rp-l { font-size: var(--fs-sm); font-weight: 600; line-height: 20px; color: var(--adm-body); }
-.ka .rp-l:hover, .ka .rp-l:focus { text-decoration: underline dotted #b6bfcc; }
-.ka .rp-tip { width: 260px; }
-.ka__t:nth-last-child(-n+2):not(.ka__t--main) .rp-tip { left: auto; right: -14px; }
-.ka__s { font-size: var(--fs-xs); line-height: 16px; color: var(--adm-sub); }
-.ka__m { height: 4px; margin-top: auto; border-radius: 999px; background: var(--kt); overflow: hidden; }
-.ka__m i { display: block; height: 100%; border-radius: inherit; background: var(--kc); }
-/* Bảng: nhãn "Sorted by …", tên khoá 1 dòng, nhãn nhỏ, Mandatory trung tính, thanh ngang dưới số, dòng Total (BR-RPT-14) */
-.rp-sortchip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 6px 0 10px; border-radius: 999px; background: var(--adm-primary-50); color: var(--adm-primary); font-size: var(--fs-xs); font-weight: 600; }
-.rp-sortchip[hidden] { display: none; }
-.rp-sortchip button { width: 20px; height: 20px; display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
-.rp-sortchip button:hover { background: rgba(55,75,250,.12); }
-.rp-sortchip svg { width: 12px; height: 12px; }
+/* Bảng: sắp bằng tiêu đề cột, tên khoá 1 dòng, nhãn nhỏ, Mandatory trung tính, thanh ngang dưới số, dòng Total (BR-RPT-14) */
+.rp-th { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.rp-th:hover { color: var(--adm-primary); }
+.rp-th { position: relative; } /* mũi tên nằm ngoài chữ: không đẩy chữ lệch mép số, không làm tiêu đề tràn ô */
+.rp-th .rp-sort { position: absolute; top: 50%; transform: translateY(-50%); margin: 0; }
+.rp-th .rp-sort { left: calc(100% + 2px); font-size: var(--fs-xs); } /* nằm trong phần đệm phải của chính tiêu đề */
+.rp-th:focus-visible { outline: 2px solid var(--adm-primary); outline-offset: 2px; border-radius: 4px; }
+.rp-sort--idle { color: var(--c-text-muted); font-weight: 500; opacity: 0; }
+.rp-th:hover .rp-sort--idle, .rp-th:focus-visible .rp-sort--idle { opacity: 1; }
 #table .adm-table td { padding-top: 10px; padding-bottom: 10px; }
 .rp-course b { -webkit-line-clamp: 1; }
 .rp-tags { margin-top: 4px; }
@@ -141,8 +127,8 @@ main > .rp-sec + .rp-sec { margin-top: -4px; }
 <div id="header"></div>
 <main>
   <div id="head"></div>
-  <section class="rp-sec"><div class="kg-grid" id="kpis"></div></section>
-  <section class="rp-sec"><div class="rp-sec__h rp-tbl-h"><h2>By Course <span class="rp-count" id="q-count" aria-live="polite"></span></h2><span class="rp-sortchip" id="q-sort" hidden></span><label class="rp-filter"><span class="rp-filter__ic" id="q-ic" aria-hidden="true"></span><input id="q" type="search" placeholder="Filter by course name or code" aria-label="Filter courses in this table" autocomplete="off" maxlength="100"><button type="button" class="rp-filter__x" id="q-x" aria-label="Clear filter" hidden></button></label></div><div class="adm-card" id="table"></div></section>
+  <section class="rp-sec"><div id="kpis"></div></section>
+  <section class="rp-sec"><div class="rp-sec__h rp-tbl-h"><h2>By Course <span class="rp-count" id="q-count" aria-live="polite"></span></h2><label class="rp-filter"><span class="rp-filter__ic" id="q-ic" aria-hidden="true"></span><input id="q" type="search" placeholder="Filter by course name or code" aria-label="Filter courses in this table" autocomplete="off" maxlength="100"><button type="button" class="rp-filter__x" id="q-x" aria-label="Clear filter" hidden></button></label></div><div class="adm-card" id="table"></div></section>
 </main>
 <script src="../assets/js/components.js?v=1130qa"></script>
 <script src="../assets/js/data.js?v=1126cn"></script>
@@ -219,55 +205,43 @@ function compute(pp = per) {
 
 const stars = (x) => `<span class="rp-stars" aria-label="${f1(x)} out of 5">${[1, 2, 3, 4, 5].map((i) => `<span class="${x >= i - 0.25 ? '' : 'off'}">★</span>`).join('')}</span>`;
 let q = '';
-let sortBy = null; // bấm ô chỉ số → sắp bảng (null = Enrollments giảm dần, mặc định) · D-214
-
-/* D-214 — sắp bảng theo ô chỉ số được bấm. col = cột hiện mũi tên; chip = chữ trên đầu bảng */
-const rateOf = (v, a, b) => (v[b] ? v[a] / v[b] : Infinity); // khoá chưa có dữ liệu xuống cuối
-const SORTS = {
-  enroll: { col: 'enr', chip: 'New Enrollments · highest first', cmp: (a, b) => b.v[0] - a.v[0] },
-  util: { col: '', chip: 'Courses not in use first', cmp: (a, b) => { const k = (r) => (r.off ? 2 : (r.v[0] > 0 || r.v[1] > 0) ? 1 : 0); return k(a) - k(b); } },
-  newC: { col: '', chip: 'New courses first', cmp: (a, b, x) => (x.inPer(b.c.pub) ? 1 : 0) - (x.inPer(a.c.pub) ? 1 : 0) },
-  mand: { col: '', chip: 'Mandatory courses first', cmp: (a, b) => (b.c.mand ? 1 : 0) - (a.c.mand ? 1 : 0) },
-  active: { col: 'act', chip: 'Active learners · highest first', cmp: (a, b) => b.v[1] - a.v[1] },
-  comp: { col: 'comp', chip: 'Completions · highest first', cmp: (a, b) => b.v[2] - a.v[2] },
-  hours: { col: 'hrs', chip: 'Learning hours · highest first', cmp: (a, b) => b.v[5] - a.v[5] },
-  fpr: { col: 'pass', asc: true, chip: 'First-attempt pass · lowest first', cmp: (a, b) => rateOf(a.v, 3, 4) - rateOf(b.v, 3, 4) },
-  csat: { col: 'csat', asc: true, chip: 'CSAT · lowest first', cmp: (a, b) => rateOf(a.v, 6, 7) - rateOf(b.v, 6, 7) },
+/* Bảng By Course sắp bằng tiêu đề cột (như bảng thường): bấm cột → sắp theo cột đó, bấm lại → đảo chiều. Mặc định Enrollments giảm dần.
+   Khoá chưa có dữ liệu ở cột tỷ lệ / CSAT luôn xuống cuối, bằng nhau thì Enrollments giảm dần rồi tên A → Z. */
+let sortCol = 'enr', sortDir = -1;
+const rateOf = (v, a, b) => (v[b] ? v[a] / v[b] : null);
+const COLS = {
+  course: { text: true, get: (r) => r.c.title },
+  enr: { get: (r) => r.v[0] }, act: { get: (r) => r.v[1] }, comp: { get: (r) => r.v[2] },
+  pass: { get: (r) => rateOf(r.v, 3, 4) }, hrs: { get: (r) => r.v[5] }, csat: { get: (r) => rateOf(r.v, 6, 7) },
 };
-/* D-214 — 4 nhóm (D-164), mỗi chỉ số 1 ô. o: { key (sắp bảng), main, label, full, tip, v, unit, sub, meter (%), na, note } */
+const cmpRows = (a, b) => {
+  const C = COLS[sortCol], x = C.get(a), y = C.get(b);
+  const d = x == null && y == null ? 0 : x == null ? 1 : y == null ? -1 : (C.text ? x.localeCompare(y) : x - y) * sortDir;
+  return d || b.v[0] - a.v[0] || a.c.title.localeCompare(b.c.title);
+};
+
+/* D-215 — 10 thẻ theo thứ tự sheet L&D / sheet KPIs của Excel (D-207). Thẻ: tên (tên dài hiện tên gọn, tên đầy đủ + công thức khi rê chuột) → số → 1 dòng số liệu.
+   Dòng dưới chỉ có số liệu (tử số / mẫu số), không câu chữ nhắc lại tên. "—": không dòng dưới, rê chuột thấy lý do. */
 function kpis(s, k) {
   const { A, rateN, util, rate, fpr, PRE, T, lab } = k;
-  const tile = (o) => {
-    const na = o.v === dash, can = !!o.key && !na; // ô "—" không bấm sắp được
-    const on = can && sortBy === o.key;
-    return `<div class="ka__t${o.main ? ' ka__t--main' : ''}${on ? ' is-on' : ''}"${can ? ` data-sort="${o.key}" role="button" tabindex="0" aria-pressed="${on}" title="Sort the table by ${esc(o.full || o.label)}"` : ''}>
-      ${can ? '<span class="ka__go" aria-hidden="true">⇅</span>' : ''}
-      <div class="ka__v${na ? ' is-na' : ''}"${na ? ` title="${esc(o.na || 'No data in this period')}"` : ''}>${o.v}${!na && o.unit ? `<small>${o.unit}</small>` : ''}</div>
-      ${lab(o.label, o.tip, o.full, o.note)}
-      ${o.sub ? `<div class="ka__s">${o.sub}</div>` : ''}
-      ${o.meter != null && !na ? `<div class="ka__m" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, o.meter))}%"></i></div>` : ''}
-    </div>`;
+  const card = (o) => {
+    const na = o.v === dash;
+    return `<div class="kc__c"><div class="kc__h">${lab(o.label, o.tip, o.full)}</div><div class="kc__v${na ? ' is-na' : ''}"${na ? ` title="${esc(o.na || 'No data in this period')}"` : ''}>${o.v}${!na && o.unit ? `<small>${o.unit}</small>` : ''}</div><div class="kc__cap">${!na && o.cap ? `<span class="kc__chip${o.capNa ? ' is-na' : ''}"${o.capTitle ? ` title="${esc(o.capTitle)}"` : ''}>${o.cap}</span>` : ''}</div></div>`;
   };
-  const group = (icon, title, tiles) => `<div class="kg kg--${title.toLowerCase()}"><div class="kg__h">${ICON[icon] || ''}${title}</div><div class="ka" style="--n:${tiles.length - 1}">${tiles.map(tile).join('')}</div></div>`;
-  return group('bookOpen', 'Courses', [
-      { main: true, key: 'util', label: 'Course Utilization Rate', tip: T.util, v: util == null ? dash : f1(util) + '%', meter: util, na: s.pre ? PRE : '', sub: s.pre ? PRE : s.total ? `${s.used} of ${s.total} courses in use` : '' },
-      { label: 'Total Course', tip: T.total, v: s.total },
-      { key: 'newC', label: 'New Course', tip: T.newC, v: s.newC },
-      { key: 'mand', label: 'Mandatory Courses', tip: T.mand, v: s.mand },
-    ])
-    + group('users', 'Learners', [
-      { main: true, key: 'active', label: 'Active Learners', tip: T.active, v: A || dash, na: s.pre ? PRE : '', sub: s.pre ? PRE : 'unique learners' },
-      { label: 'Active Learner Rate', tip: T.active, v: rate == null ? dash : f1(rate) + '%', meter: rate, na: s.pre ? PRE : role === 'admin' ? '' : 'Not available for Course Creator', sub: rate == null ? '' : `${rateN} of ${HEADCOUNT} employees` },
-      { key: 'enroll', label: 'New Enrollments', full: 'New Course Enrollments', tip: T.enroll, v: s.enroll || dash },
-    ])
-    + group('clock', 'Learning', [
-      { main: true, key: 'hours', label: 'Avg Learning Hours', full: 'Average Learning Hours', tip: T.hours, v: s.pre || !A ? dash : f1(s.hours / A), unit: 'h', na: s.pre ? PRE : '', sub: s.pre ? PRE : 'per active learner' },
-      { key: 'comp', label: 'Avg Completions', full: 'Average Course Completions per Learner', tip: T.comp, v: A ? (s.comp / A).toFixed(2) : dash, na: s.pre ? PRE : undefined, note: A ? `This period: ${s.comp} completions ÷ ${A} active learners.` : '' }, // số lượt ở chú thích, không thành dòng phụ (D-166)
-    ])
-    + group('circleCheck', 'Quality', [
-      { main: true, key: 'fpr', label: 'First-Attempt Pass Rate', tip: T.fpr, v: fpr == null ? dash : f1(fpr) + '%', meter: fpr, sub: s.fs ? `${s.fp}/${s.fs} first attempts` : '' },
-      { key: 'csat', label: 'CSAT', full: 'Average Learner Satisfaction Score (CSAT)', tip: T.csat, v: s.pre || s.csat == null ? dash : f1(s.csat), unit: '/5', na: s.pre ? PRE : 'No ratings in this period', note: s.pre || s.csat == null ? '' : `This period: ${s.ratings} ratings.` }, // D-166
-    ]);
+  const pre = s.pre ? PRE : '';
+  return `<div class="kc">${[
+    { label: 'Total Course', tip: T.total, v: s.total },
+    { label: 'New Course', tip: T.newC, v: s.newC },
+    { label: 'Mandatory Courses', tip: T.mand, v: s.mand },
+    { label: 'Course Utilization Rate', tip: T.util, v: util == null ? dash : f1(util) + '%', na: pre, cap: `<b>${s.used}/${s.total}</b> courses in use` },
+    { label: 'Active Learners', tip: T.active, v: A || dash, na: pre, // 5a Active Learner Rate; Course Creator không có (BR-RPT-03)
+      cap: rate == null ? '<b>—</b> of employees' : `<b>${f1(rate)}%</b> of employees`, capNa: rate == null, capTitle: rate == null ? (role === 'admin' ? 'No data in this period' : 'Not available for Course Creator') : `Active Learner Rate · ${rateN} of ${HEADCOUNT} employees` },
+    { label: 'New Enrollments', full: 'New Course Enrollments', tip: T.enroll, v: s.enroll || dash },
+    { label: 'Avg Learning Hours', full: 'Average Learning Hours', tip: T.hours, v: s.pre || !A ? dash : f1(s.hours / A), unit: 'h', na: pre, cap: `<b>${f1(s.hours)} h</b> in total` },
+    { label: 'Avg Completions', full: 'Average Course Completions per Learner', tip: T.comp, v: A ? (s.comp / A).toFixed(2) : dash, na: pre, cap: `<b>${s.comp}</b> completions` },
+    { label: 'First-Attempt Pass Rate', tip: T.fpr, v: fpr == null ? dash : f1(fpr) + '%', cap: `<b>${s.fp}/${s.fs}</b> first attempts` },
+    { label: 'CSAT', full: 'Average Learner Satisfaction Score (CSAT)', tip: T.csat, v: s.pre || s.csat == null ? dash : f1(s.csat), unit: '/5', na: pre || 'No ratings in this period', cap: `<b>${s.ratings}</b> ratings` },
+  ].map(card).join('')}</div>`;
 }
 
 function render() {
@@ -302,16 +276,11 @@ function render() {
 
   /* Bảng By Course: tên cột gọn (tên đầy đủ ở tooltip + Excel), nhãn nhỏ, nút xuất cuối dòng — vừa khung, không cuộn ngang */
   const th = (short, full, cls = 'num') => [`<abbr title="${full}">${short}</abbr>`, cls];
-  const SK = sortBy ? SORTS[sortBy] : SORTS.enroll;
-  const arrow = (col) => SK.col === col ? `<span class="rp-sort" aria-label="sorted ${SK.asc ? 'ascending' : 'descending'}">${SK.asc ? '↑' : '↓'}</span>` : '';
-  const th2 = (short, full, cls, col) => [`<abbr title="${full}">${short}</abbr>${arrow(col)}`, cls];
-  const head = ['Course', th2('Enrollments', 'New Course Enrollments', 'num c-enr', 'enr'), th2('Active', 'Active Learners in this course · a learner taking several courses is counted in each row', 'num c-act', 'act'), th2('Completions', 'Course Completions', 'num c-comp', 'comp'), th2('1st-attempt pass', 'First-Attempt Pass Rate (passed/submitted)', 'num w-pass', 'pass'), th2('Hours', 'Learning Hours · total of the course', 'num c-hrs', 'hrs'), th2('CSAT', 'Average Learner Satisfaction Score (1–5)', 'num c-csat', 'csat'), ['', 't-act']];
+  const arrow = (col) => sortCol === col ? `<span class="rp-sort" aria-hidden="true">${sortDir < 0 ? '↓' : '↑'}</span>` : '<span class="rp-sort rp-sort--idle" aria-hidden="true">↕</span>';
+  const th2 = (short, full, cls, col) => [`<button type="button" class="rp-th" data-col="${col}" title="${full}" aria-label="Sort by ${full}">${short}${arrow(col)}</button>`, cls];
+  const head = [th2('Course', 'Course name', '', 'course'), th2('Enrollments', 'New Course Enrollments', 'num c-enr', 'enr'), th2('Active', 'Active Learners in this course · a learner taking several courses is counted in each row', 'num c-act', 'act'), th2('Completions', 'Course Completions', 'num c-comp', 'comp'), th2('1st-attempt pass', 'First-Attempt Pass Rate (passed/submitted)', 'num w-pass', 'pass'), th2('Hours', 'Learning Hours · total of the course', 'num c-hrs', 'hrs'), th2('CSAT', 'Average Learner Satisfaction Score (1–5)', 'num c-csat', 'csat'), ['', 't-act']];
   const nq = LH.norm(q.trim());
-  const ctx = { inPer: (x) => !!x && P.parse(x) >= P.start(per) && P.parse(x) <= P.end(per) };
-  const rows = s.rows.filter(({ c }) => !nq || LH.norm(c.title).includes(nq) || LH.norm(c.code).includes(nq)).slice().sort((a, b) => SK.cmp(a, b, ctx) || b.v[0] - a.v[0] || a.c.title.localeCompare(b.c.title));
-  const chip = document.getElementById('q-sort');
-  chip.hidden = !sortBy;
-  if (!chip.hidden) chip.innerHTML = `${esc(SK.chip)}<button type="button" data-sort-reset aria-label="Reset sort">${ICON.x}</button>`;
+  const rows = s.rows.filter(({ c }) => !nq || LH.norm(c.title).includes(nq) || LH.norm(c.code).includes(nq)).slice().sort(cmpRows);
   const mx = (i) => Math.max(1, ...rows.map((r) => r.v[i]));
   const bar = (txt, w) => `<span class="rp-db" style="--w:${Math.round(w)};">${txt}</span>`; // thanh ngang dưới số, so trong bảng đang xem
   document.getElementById('q-ic').innerHTML = ICON.search;
@@ -328,6 +297,7 @@ function render() {
   const A2 = s.pre ? 0 : s.active;
   const total = rows.length ? `<tr class="rp-total"><td>Total${nq ? ` <span class="adm-hint">· all ${nC(s.rows.length)}</span>` : ''}</td><td class="num c-enr">${s.enroll}</td><td class="num c-act" title="Unique learners in the period — not the sum of the column">${s.pre ? dash : A2}</td><td class="num c-comp">${s.comp}</td><td class="num w-pass">${s.fs ? `${f1(s.fp / s.fs * 100)}% <span class="adm-hint">(${s.fp}/${s.fs})</span>` : dash}</td><td class="num c-hrs">${s.pre ? dash : f1(s.hours)}</td><td class="num c-csat">${s.pre || !s.ratings ? dash : f1(s.csat)}</td><td class="t-act"></td></tr>` : '';
   document.getElementById('table').innerHTML = AdminTable(head, body + total);
+  const on = document.querySelector(`#table .rp-th[data-col="${sortCol}"]`); if (on) on.closest('th').setAttribute('aria-sort', sortDir < 0 ? 'descending' : 'ascending');
 }
 
 const fileName = () => per.startsWith('m:') ? `LearningReport_Month-${per.slice(7)}${per.slice(2, 6)}.xlsx` : `LearningReport_Week-${per.slice(10)}${per.slice(7, 9)}${per.slice(2, 6)}.xlsx`;
@@ -337,9 +307,7 @@ document.addEventListener('click', (e) => {
   const r = e.target.closest('tr[data-course]');
   if (r) { const c = COURSES.find((x) => x.id === r.dataset.course); LHExport.open({ course: c.title, code: c.code, limited: c.scope === 'Restricted', period: per.startsWith('m:') ? per.slice(2) : '', source: 'Learning Report' }); }
 });
-const setSort = (k) => { sortBy = sortBy === k || k === 'enroll' && !sortBy ? null : k; render(); if (sortBy) document.getElementById('table').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
-document.addEventListener('click', (e) => { const t = e.target.closest('.ka__t[data-sort]'); if (t && !e.target.closest('.rp-tip')) { setSort(t.dataset.sort); return; } if (e.target.closest('[data-sort-reset]')) { sortBy = null; render(); } });
-document.addEventListener('keydown', (e) => { const t = e.target.closest && e.target.closest('.ka__t[data-sort]'); if (t && e.target === t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSort(t.dataset.sort); } });
+document.addEventListener('click', (e) => { const h = e.target.closest('#table .rp-th'); if (!h) return; const c = h.dataset.col; if (c === sortCol) sortDir = -sortDir; else { sortCol = c; sortDir = c === 'course' ? 1 : -1; } render(); const b = document.querySelector(`#table .rp-th[data-col="${c}"]`); if (b) b.focus(); });
 document.addEventListener('lh-pp-change', (e) => { per = e.detail.value; render(); });
 const clearQ = () => { q = ''; render(); const el = document.getElementById('q'); el.value = ''; el.focus(); };
 document.addEventListener('click', (e) => { if (e.target.closest('#q-x, [data-q-clear]')) clearQ(); });
