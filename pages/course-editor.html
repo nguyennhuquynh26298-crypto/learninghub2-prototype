@@ -103,7 +103,7 @@
   <div class="adm-seg" id="tabs" role="tablist"></div>
   <div id="panel"></div>
 </main>
-<script src="../assets/js/components.js?v=1125ai"></script>
+<script src="../assets/js/components.js?v=1130qa"></script>
 <script src="../assets/js/data.js?v=1126cn"></script>
 <script src="../assets/js/setup-lh2.js?v=1125nc"></script>
 <script>
@@ -278,7 +278,7 @@ function lessonBody(l, si, li) {
     const tot = qs.reduce((a, q) => a + (+q.score || 0), 0), pass = (l.quiz && l.quiz.pass) || 80;
     const errOf = (q) => LHSetup.dupErr('exam', q.text, -1);
     if (!qs.length) return `<div class="qz-body">${qtabs}<p class="qz-empty">No questions yet. Add your first question!</p></div>`;
-    return `<div class="qz-body">${qtabs}<p class="qz-pass">Passing Score ${pass}% · learners need <b>${Math.ceil(pass * tot / 100)}/${tot}</b> points</p>
+    return `<div class="qz-body">${qtabs}<p class="qz-pass">Passing Score ${pass}% · learners need <b>${LH.needPts(pass, tot, qs.some((q) => (+q.score || 0) % 1) ? 0.5 : 1)}/${tot}</b> points</p>
       ${LHSetup.questionRows({ list: qs, ns: key, withScore: true, errOf, editable, fresh: new Set(Array.isArray(l.fresh) ? l.fresh : []) })}</div>`;
   }
   if (!l.open) return '';

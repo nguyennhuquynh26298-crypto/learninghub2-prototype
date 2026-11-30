@@ -404,13 +404,23 @@ var LH_V = '1119q';
   ICON.timer = P('<path d="M10 2h4"/><path d="M12 14l3-3"/><circle cx="12" cy="14" r="8"/>');
   ICON.target = P('<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>');
 
+  /** Số điểm cần đạt (BR-EX-15, D-212): Passing Score × tổng điểm, làm tròn lên theo bước điểm của đề —
+   *  đề có câu 0.5 điểm → bước 0.5; đề toàn câu 1 điểm → số nguyên. step không truyền: tổng lẻ .5 thì 0.5, còn lại 1.
+   *  Ví dụ 50% × 2.5 = 1.25 → 1.5 · 80% × 18 = 14.4 → 15 (đề toàn câu 1 điểm). */
+  function needPts(passMark, totalPts, step) {
+    const s = step || (Number.isInteger(totalPts) ? 1 : 0.5);
+    const raw = Math.round(passMark * totalPts / 100 * 1e6) / 1e6;
+    return Math.ceil(raw / s - 1e-9) * s;
+  }
+
   /** Assessment / Exam intro (màn bắt đầu bài thi) — Exam 3.1, Practice · Learner 3.2.
    *  Chỉ còn Exam (Practice là mục riêng trên trang khoá, BR-PR-01). State: default | in-progress | passed | out */
-  /* D-167 (20/11): practice = { questions } → ô Practice Mode bên trái ô Exam Mode, cùng cỡ (Practice · Learner 3.1). Không truyền = chỉ Exam Mode */
-  function ModeSelect({ title, questions, minutes, passMark = 80, totalPts, maxAttempts = 3, attemptsLeft = 3, best = null, state = 'default', remain = '', retake = false, desc = '', practice = null, lastResult = false }) {
+  /* D-167 (20/11): practice = { questions } → ô Practice Mode bên trái ô Exam Mode, cùng cỡ (Practice · Learner 3.1). Không truyền = chỉ Exam Mode.
+     D-212: mô tả bài không nằm trong khung (cả 2 bố cục) — ở mục "About this lesson" dưới khung. */
+  function ModeSelect({ title, questions, minutes, passMark = 80, totalPts, step, maxAttempts = 3, attemptsLeft = 3, best = null, state = 'default', remain = '', retake = false, practice = null, lastResult = false }) {
     /* Review 25/11: màn tổng quan không có bảng Attempt History; lịch sử lượt ở màn Kết quả. Còn lượt mà đã nộp ≥ 1 lượt → link "View last result" dưới nút chính */
     const more = lastResult && state === 'default' ? '<button type="button" class="mode-link" data-go="result">View last result</button>' : '';
-    const need = totalPts ? Math.ceil(passMark * totalPts / 100) : null;
+    const need = totalPts ? needPts(passMark, totalPts, step) : null;
     const meta = [[ICON.list, `${questions} Questions`], [ICON.clock, minutes ? `${minutes} Minutes` : 'No time limit']]
       .map(([i, t]) => `<span>${i}${esc(t)}</span>`).join('');
     const lines = [`Passing Score: <b>${passMark}%${need ? ` (${need}/${totalPts})` : ''}</b>`, `Attempts: <b>${attemptsLeft}/${maxAttempts} left</b>`]
@@ -425,7 +435,6 @@ var LH_V = '1119q';
     return `<div class="stage-card stage-card--center"><div class="mode-sel" data-state="${state}">
       ${badge ? `<div class="mode-sel__badge">${badge}</div>` : ''}
       <h1>${esc(title)}</h1>
-      ${desc ? `<p class="mode-sel__sub">${esc(desc)}</p>` : ''}
       ${practice ? '' : `<div class="mode-sel__meta">${meta}</div>`}
       ${practice ? (() => {
         /* D-168: 2 ô cùng khuôn — biểu tượng + tên chế độ, 3 dòng "nhãn · giá trị" thẳng hàng, nút dưới đáy. Không câu mô tả. */
@@ -519,18 +528,19 @@ var LH_V = '1119q';
       <div class="qnav__lg">${legend.map(([k, t]) => `<span><i class="qnav__sw amap__sw--${k}"></i>${esc(t)} ${n(k)}</span>`).join('')}</div></div>`;
   }
   /** Assessment / Submit confirm — Exam 3.2 */
+  /* D-212: left = số lượt còn TRƯỚC khi nộp; popup hiện số lượt còn SAU khi nộp ("Attempts left after submitting: 2/3") */
   function SubmitConfirm({ unanswered = 0, flagged = 0, left = 3, max = 3, changed = 0 }) {
     const warn = unanswered || flagged || changed;
     return Modal({ id: 'submit-modal', size: 'sm', icon: warn ? 'alert' : 'info', iconTone: warn ? 'warning' : 'info', title: 'Submit exam?',
-      body: `<div class="stack gap-8 t-sm"><div class="sc-line ${unanswered ? 'sc-line--warn' : ''}"><b>${unanswered}</b> unanswered · <b>${flagged}</b> marked for review. Submitting uses 1 attempt (${left}/${max} left).</div>
+      body: `<div class="stack gap-8 t-sm"><div class="sc-line ${unanswered ? 'sc-line--warn' : ''}"><b>${unanswered}</b> unanswered · <b>${flagged}</b> marked for review. Submitting uses 1 attempt. Attempts left after submitting: <b>${Math.max(0, left - 1)}/${max}</b>.</div>
         ${changed ? `<div class="sc-line sc-line--warn">You changed <b>${changed}</b> answer${changed > 1 ? 's' : ''} that ${changed > 1 ? 'were' : 'was'} correct in the previous attempt.</div>` : ''}
         ${unanswered ? '<div class="muted">Unanswered questions count as Incorrect.</div>' : ''}</div>`,
       foot: `${warn ? '<button class="wbtn wbtn--outline" data-close data-review-empty>Review Questions</button>' : '<button class="wbtn wbtn--outline" data-close>Cancel</button>'}<button class="wbtn" data-submit-now>Submit</button>` });
   }
   /** Assessment / Result summary — Exam 3.3. Passed / Not Passed theo lượt; Failed khi hết 3 lượt; Final Score = điểm cao nhất */
   /* D-182: điểm là số điểm đạt được / tổng điểm đề ("17/20"), không dùng thang 100. score, best = số điểm */
-  function ResultSummary({ score, passMark = 80, totalPts = 100, right, wrong, blank = 0, total, minutes, attemptNo, maxAttempts = 3, used, result, canRetry, isLatest = true, best = score }) {
-    const need = Math.ceil(passMark * totalPts / 100);
+  function ResultSummary({ score, passMark = 80, totalPts = 100, step, right, wrong, blank = 0, total, minutes, attemptNo, maxAttempts = 3, used, result, canRetry, isLatest = true, best = score }) {
+    const need = needPts(passMark, totalPts, step);
     const pass = result === 'pass'; const done = best >= need; const final = used >= maxAttempts || done; const left = maxAttempts - used;
     const failed = isLatest && final && !done;
     const c = pass ? 'var(--green-600)' : 'var(--red-600)';
@@ -1435,7 +1445,7 @@ var LH_V = '1119q';
   });
   window.addEventListener('beforeunload', (e) => { if (typeof window.LHGuard === 'function' && window.LHGuard()) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.LH = { App, goBack, discardThen, url, ICON, esc, reqGuard, Button, Badge, Alert, Progress, Avatar, AppHeader, Modal, toast, CourseCard, EmptySlotCard, CourseCta, AccessNotice, ModeCard, QuestionCard, ScoreRing, SlotMeter, EnrollSlotPanel, DemoBar,
+  window.LH = { needPts, App, goBack, discardThen, url, ICON, esc, reqGuard, Button, Badge, Alert, Progress, Avatar, AppHeader, Modal, toast, CourseCard, EmptySlotCard, CourseCta, AccessNotice, ModeCard, QuestionCard, ScoreRing, SlotMeter, EnrollSlotPanel, DemoBar,
     RichboxBar, Richbox, wireRichbox,
     admRole, ADM_USER, AdminLayout, AdminSidebar, AdminToolbar, AdminHead, AdminFilter, AdminTable, StageTag, Tag, RowMenu, AdminEmpty, AdminConfirm, TrendKpi,
     fitCertScale, fitCertText, ProgressBreakdown, CompletionRing, CourseStatus, ApprovalBanner, norm, highlight, enhanceSelect, enhanceSelects,

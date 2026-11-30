@@ -133,7 +133,7 @@ main > .rp-sec + .rp-sec { margin-top: -4px; }
   <section class="rp-sec"><div class="kg-grid" id="kpis"></div></section>
   <section class="rp-sec"><div class="rp-sec__h rp-tbl-h"><h2>By Course <span class="rp-count" id="q-count" aria-live="polite"></span></h2><label class="rp-filter"><span class="rp-filter__ic" id="q-ic" aria-hidden="true"></span><input id="q" type="search" placeholder="Filter by course name or code" aria-label="Filter courses in this table" autocomplete="off" maxlength="100"><button type="button" class="rp-filter__x" id="q-x" aria-label="Clear filter" hidden></button></label></div><div class="adm-card" id="table"></div></section>
 </main>
-<script src="../assets/js/components.js?v=1125ai"></script>
+<script src="../assets/js/components.js?v=1130qa"></script>
 <script src="../assets/js/data.js?v=1126cn"></script>
 <script src="../assets/js/export-modal.js?v=1125a"></script>
 <script src="../assets/js/lh2-wave2.js?v=1126cn"></script>
@@ -201,7 +201,7 @@ function compute(pp = per) {
     total: total.length,
     newC: mine.filter((c) => inPer(c.pub)).length,                            // Publish lần đầu trong kỳ — cả Week và Month
     mand: total.filter((c) => c.mand && (!c.end || d(c.end) >= cut)).length, // không đặt Ngày kết thúc = còn hiệu lực
-    used: rows.filter((r) => r.v[0] > 0 && !r.off).length,                     // tử số thuộc Total Course (BR-RPT-11)
+    used: rows.filter((r) => (r.v[0] > 0 || r.v[1] > 0) && !r.off).length,     // có lượt đăng ký mới hoặc có người học trong kỳ (D-210); tử số thuộc Total Course (BR-RPT-11)
     enroll: sum(0), comp: sum(2), fp: sum(3), fs: sum(4), hours, csat: ratings ? sum(6) / ratings : null, ratings,
   };
 }
@@ -228,7 +228,7 @@ function render() {
 
   const A = s.pre ? 0 : s.active, PRE = 'Available from release date'; // kỳ trước phát hành: không đủ dữ liệu hoạt động học (BR-RPT-10)
   const rateN = A - s.left; // Active Learners còn làm việc tại ngày chốt
-  const util = s.total ? s.used / s.total * 100 : null, rate = role === 'admin' && A ? rateN / HEADCOUNT * 100 : null, fpr = s.fs ? s.fp / s.fs * 100 : null;
+  const util = s.pre || !s.total ? null : s.used / s.total * 100, rate = role === 'admin' && A ? rateN / HEADCOUNT * 100 : null, fpr = s.fs ? s.fp / s.fs * 100 : null;
   /* Mỗi chỉ số: tên (rê chuột thấy tên đầy đủ + công thức) → giá trị; "—" rê chuột thấy lý do */
   const lab = (label, tip, full = '', note = '') => `<span class="rp-l" tabindex="0">${esc(label)}<span class="rp-tip" role="tooltip">${full ? `<b>${esc(full)}</b>` : ''}${esc(tip)}${note ? `<span class="rp-tip__n">${esc(note)}</span>` : ''}</span></span>`;
   const val = (v, na = 'No data in this period', unit = '') => v === dash ? `<b class="is-na" title="${esc(na)}">${dash}</b>` : `<b>${v}${unit ? `<small>${unit}</small>` : ''}</b>`;
@@ -239,17 +239,17 @@ function render() {
     total: 'Courses in Published status at the cut-off date, including courses past End Date. Draft, Closed and Unpublished courses are not counted.',
     newC: 'Courses published for the first time in the period. Re-publishing after Unpublish does not count.',
     mand: 'Courses in Total Course marked Mandatory Course and not past End Date at the cut-off date. A Mandatory Course with no End Date is still in effect.',
-    util: 'Courses with at least 1 enrollment in the period ÷ Total Course × 100. Only courses in Total Course are counted, so the rate never exceeds 100%.',
+    util: 'Courses in use in the period ÷ Total Course × 100. In use = at least 1 new enrollment or at least 1 active learner in the period. Only courses in Total Course are counted, so the rate never exceeds 100%.',
     active: 'Unique learners with at least 1 learning activity in the period: open a lesson, watch a video, start or submit a quiz. Not counted: login only, course info page, Practice, Preview. A month is not the sum of its weeks: a learner active in several weeks is counted once. Active Learner Rate = Active Learners still employed at the cut-off date ÷ employees at the cut-off date × 100.',
-    enroll: 'Total enrollments in the period. Re-enrolling after Unenroll counts as a new one; Re-add, Reopen Attempts and Preview do not.',
+    enroll: 'Total new enrollments in the period, into any course that was Published when the learner enrolled. Re-enrolling after Unenroll counts as a new one; Re-add, Reopen Attempts and Preview do not.',
     hours: 'Total learning hours in the period ÷ Active Learners. Hours = full length of each video completed in the period (once per learner and video; unfinished videos not counted) + quiz time from start to submit, capped at Time Limit, or 60 min per attempt if none. Reading lessons are not counted.',
     comp: 'Course completions in the period ÷ Active Learners.',
-    fpr: 'Attempt 1 passed ÷ attempt 1 submitted in the period, counted per quiz attempt (a learner taking 2 quizzes counts twice). An auto-submitted attempt 1 counts. Attempt 1 after Reopen Attempts is not counted.',
+    fpr: 'Attempt 1 passed ÷ attempt 1 submitted in the period, counted per quiz attempt (a learner taking 2 quizzes counts twice). The table shows each course\'s own rate; this total pools all first attempts, not an average of course rates. An auto-submitted attempt 1 counts. Attempt 1 after Reopen Attempts is not counted.',
     csat: 'Average course rating (1–5) submitted in the period. An edited rating counts once, at its latest value and date.',
   };
   document.getElementById('kpis').innerHTML =
     card('bookOpen', 'Courses',
-      main(util == null ? dash : f1(util) + '%', 'Course Utilization Rate', T.util, { ring: util, sub: s.total ? `${s.used} of ${s.total} courses had enrollments` : '' })
+      main(util == null ? dash : f1(util) + '%', 'Course Utilization Rate', T.util, { ring: util, na: s.pre ? PRE : '', sub: s.pre ? PRE : s.total ? `${s.used} of ${s.total} courses in use` : '' })
       + `<div class="kg__rows">${row('Total Course', T.total, s.total)}${row('New Course', T.newC, s.newC)}${row('Mandatory Courses', T.mand, s.mand)}</div>`)
     + card('users', 'Learners',
       main(A || dash, 'Active Learners', T.active, { ring: rate, na: s.pre ? PRE : '', sub: s.pre ? PRE : rate == null ? (role === 'admin' ? '' : 'Active Learner Rate: —') : `${f1(rate)}% · ${rateN} of ${HEADCOUNT} employees` })
