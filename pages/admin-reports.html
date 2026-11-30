@@ -97,6 +97,11 @@ main > .rp-sec + .rp-sec { margin-top: -4px; }
 .kc__chip { max-width: 100%; padding: 2px 10px; border-radius: 999px; background: var(--kt); color: var(--kh); font-size: var(--fs-xs); font-weight: 500; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .kc__chip b { font-weight: 700; color: inherit; }
 .kc__chip.is-na { background: var(--c-bg-page); color: var(--c-text-muted); cursor: help; }
+.rp-sk { display: inline-block; max-width: 100%; vertical-align: middle; border-radius: 6px; background: linear-gradient(90deg, var(--neutral-100, #f1f5f9), var(--neutral-200, #e2e8f0), var(--neutral-100, #f1f5f9)); background-size: 200% 100%; animation: sk 1.2s infinite; }
+.rp-err { padding: 8px 0; }
+.rp-spin { width: 16px; height: 16px; flex: none; border: 2px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: rp-rot .8s linear infinite; }
+@keyframes rp-rot { to { transform: rotate(360deg); } }
+.toast--err svg { color: var(--c-danger, #e7000b); }
 #table .adm-scroll { scrollbar-gutter: auto; } /* 20/11: bảng sát lề phải khung */
 /* Bảng: sắp bằng tiêu đề cột, tên khoá 1 dòng, nhãn nhỏ, Mandatory trung tính, thanh ngang dưới số, dòng Total (BR-RPT-14) */
 .rp-th { display: inline-flex; align-items: center; gap: 2px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
@@ -167,7 +172,7 @@ const UNIQUE_CREATOR = { 'm:2026-11': 88, 'm:2026-10': 64, 'm:2026-09': 6, 'w:20
 /* Trong số Active Learners, người đã nghỉ việc trước ngày chốt: vẫn đếm Active Learners, không vào tử số Active Learner Rate (BR-RPT-05, 11) */
 const LEFT = { 'm:2026-11': 3, 'm:2026-10': 2, 'w:2026-11-09': 1 };
 /* Giờ học chỉ có từ ngày phát hành 01/11/2026; CSAT chỉ có từ khi có đánh giá khoá (BR-RPT-10) */
-const BEFORE_RELEASE = ['m:2026-10', 'm:2026-09', 'w:2026-10-26'];
+const BEFORE_RELEASE = ['m:2026-10', 'm:2026-09']; // kỳ KẾT THÚC trước 01/11; tuần 26/10 – 01/11 chứa ngày phát hành → có số, tính từ 01/11 (BR-RPT-10)
 
 /* Kỳ báo cáo: từ kỳ có khoá Publish sớm nhất tới kỳ hiện tại · tuần Thứ Hai → Chủ Nhật */
 const P = LH.period;
@@ -175,8 +180,10 @@ const TODAY = '2026-11-20', MIN_DATE = '2026-09-01';
 const AS_OF = P.dmy(P.parse(TODAY));
 
 let role = 'admin', type = 'month', per = 'm:2026-11';
+/* BR-RPT-15: chỉ hiện số của kỳ đang chọn. view: 'ok' | 'loading' | 'error'; loadSeq bỏ kết quả kỳ cũ về muộn; exporting: nút Export đang tạo file */
+let view = 'ok', loadSeq = 0, exporting = false, pendingExport = false, failLoad = false, failExport = false;
 const dash = '—';
-const f1 = (x) => x.toFixed(1), pctF = (a, b) => b ? f1(a / b * 100) + '%' : dash;
+const f1 = (x) => x.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), nf = (x) => x.toLocaleString('en-US'), pctF = (a, b) => b ? f1(a / b * 100) + '%' : dash;
 
 function compute(pp = per) {
   const per_ = pp;
@@ -230,18 +237,61 @@ function kpis(s, k) {
   };
   const pre = s.pre ? PRE : '';
   return `<div class="kc">${[
-    { label: 'Total Course', tip: T.total, v: s.total },
-    { label: 'New Course', tip: T.newC, v: s.newC },
-    { label: 'Mandatory Courses', tip: T.mand, v: s.mand },
-    { label: 'Course Utilization Rate', tip: T.util, v: util == null ? dash : f1(util) + '%', na: pre, cap: `<b>${s.used}/${s.total}</b> courses in use` },
-    { label: 'Active Learners', tip: T.active, v: s.pre ? dash : A, na: pre, // chỉ số đếm: 0 hiện 0 (BR-RPT-04, 10) // 5a Active Learner Rate; Course Creator không có (BR-RPT-03)
-      cap: rate == null ? '<b>—</b> of employees' : `<b>${f1(rate)}%</b> of employees`, capNa: rate == null, capTitle: rate == null ? (role === 'admin' ? 'No data in this period' : 'Not available for Course Creator') : `Active Learner Rate · ${rateN} of ${HEADCOUNT} employees` },
-    { label: 'New Enrollments', full: 'New Course Enrollments', tip: T.enroll, v: s.enroll }, // chỉ số đếm: 0 hiện 0, có số từ kỳ đầu tiên (BR-RPT-10)
+    { label: 'Total Course', tip: T.total, v: nf(s.total) },
+    { label: 'New Course', tip: T.newC, v: nf(s.newC) },
+    { label: 'Mandatory Courses', tip: T.mand, v: nf(s.mand) },
+    { label: 'Course Utilization Rate', tip: T.util, v: util == null ? dash : f1(util) + '%', na: pre, cap: `<b>${nf(s.used)}/${nf(s.total)}</b> courses in use` },
+    { label: 'Active Learners', tip: T.active, v: s.pre ? dash : nf(A), na: pre, // chỉ số đếm: 0 hiện 0 (BR-RPT-04, 10) // 5a Active Learner Rate; Course Creator không có (BR-RPT-03)
+      cap: rate == null ? '<b>—</b> of employees' : `<b>${f1(rate)}%</b> of employees`, capNa: rate == null, capTitle: rate == null ? (role === 'admin' ? 'No data in this period' : 'Not available for Course Creator') : `Active Learner Rate · ${nf(rateN)} of ${nf(HEADCOUNT)} employees` },
+    { label: 'New Enrollments', full: 'New Course Enrollments', tip: T.enroll, v: nf(s.enroll) }, // chỉ số đếm: 0 hiện 0, có số từ kỳ đầu tiên (BR-RPT-10)
     { label: 'Avg Learning Hours', full: 'Average Learning Hours', tip: T.hours, v: s.pre || !A ? dash : f1(s.hours / A), unit: 'h', na: pre, cap: `<b>${f1(s.hours)} h</b> in total` },
-    { label: 'Avg Completions', full: 'Average Course Completions per Learner', tip: T.comp, v: A ? (s.comp / A).toFixed(2) : dash, na: pre, cap: `<b>${s.comp}</b> completions` },
-    { label: 'First-Attempt Pass Rate', tip: T.fpr, v: fpr == null ? dash : f1(fpr) + '%', cap: `<b>${s.fp}/${s.fs}</b> first attempts` },
-    { label: 'CSAT', full: 'Average Learner Satisfaction Score (CSAT)', tip: T.csat, v: s.pre || s.csat == null ? dash : f1(s.csat), unit: '/5', na: pre || 'No ratings in this period', cap: `<b>${s.ratings}</b> ratings` },
+    { label: 'Avg Completions', full: 'Average Course Completions per Learner', tip: T.comp, v: A ? (s.comp / A).toFixed(2) : dash, na: pre, cap: `<b>${nf(s.comp)}</b> completions` },
+    { label: 'First-Attempt Pass Rate', tip: T.fpr, v: fpr == null ? dash : f1(fpr) + '%', cap: `<b>${nf(s.fp)}/${nf(s.fs)}</b> first attempts` },
+    { label: 'CSAT', full: 'Average Learner Satisfaction Score (CSAT)', tip: T.csat, v: s.pre || s.csat == null ? dash : f1(s.csat), unit: '/5', na: pre || 'No ratings in this period', cap: `<b>${nf(s.ratings)}</b> ratings` },
   ].map(card).join('')}</div>`;
+}
+
+/* Khung chờ đúng bố cục thật (ui-kit: skeleton) · khung lỗi có Try again */
+function renderState() {
+  const sk = (w, h) => `<span class="rp-sk" style="width:${w};height:${h}px"></span>`;
+  document.getElementById('q-ic').innerHTML = ICON.search;
+  document.getElementById('q-x').hidden = true;
+  document.getElementById('q-count').textContent = '';
+  if (view === 'loading') {
+    document.getElementById('kpis').innerHTML = `<div class="kc" aria-busy="true" aria-label="Loading report">${Array.from({ length: 10 }, () => `<div class="kc__c"><div class="kc__h">${sk('62%', 14)}</div><div class="kc__v">${sk('46%', 28)}</div><div class="kc__cap">${sk('72%', 16)}</div></div>`).join('')}</div>`;
+    const row = `<tr><td>${sk('70%', 14)}<div style="margin-top:6px">${sk('30%', 12)}</div></td>${'<td class="num">' + sk('48px', 14) + '</td>'.repeat(1)}${Array.from({ length: 5 }, () => `<td class="num">${sk('48px', 14)}</td>`).join('')}<td></td></tr>`;
+    document.getElementById('table').innerHTML = AdminTable(['Course', ['Enrollments', 'num c-enr'], ['Active', 'num c-act'], ['Completions', 'num c-comp'], ['1st-attempt pass', 'num w-pass'], ['Hours', 'num c-hrs'], ['CSAT', 'num c-csat'], ['', 't-act']], row.repeat(6));
+  } else {
+    document.getElementById('kpis').innerHTML = `<div class="adm-card rp-err">${AdminEmpty({ icon: 'alert', title: 'Couldn\'t load the report.', desc: 'Check your connection, then try again.', cta: '<button type="button" class="btn-cta btn-cta--outline" data-retry>Try again</button>', compact: true })}</div>`;
+    document.getElementById('table').innerHTML = '';
+  }
+}
+/* Đổi kỳ / tải lại: khung chờ tới khi có số của kỳ đang chọn; kết quả của lần tải cũ về muộn bị bỏ (BR-RPT-15) */
+function load() {
+  const my = ++loadSeq;
+  view = 'loading'; render();
+  setTimeout(() => {
+    if (my !== loadSeq) return; // đã đổi sang kỳ khác → bỏ kết quả này
+    view = failLoad ? 'error' : 'ok'; render();
+    if (pendingExport) { pendingExport = false; exporting = false; doExport(); }
+  }, 450);
+}
+function errToast(text) {
+  let host = document.querySelector('.toast-host');
+  if (!host) { host = document.createElement('div'); host.className = 'toast-host'; document.body.appendChild(host); }
+  const t = document.createElement('div'); t.className = 'toast toast--err'; t.setAttribute('role', 'alert'); t.innerHTML = ICON.alert + esc(text);
+  host.appendChild(t); setTimeout(() => t.remove(), 4000);
+}
+/* Export Excel: luôn xuất kỳ đang chọn; đang tạo file thì quay vòng, bấm thêm không tạo file thứ hai */
+function doExport() {
+  if (exporting) return;
+  if (view === 'loading') { pendingExport = true; exporting = true; render(); return; } // chờ số của kỳ đang chọn (BR-RPT-09, 15)
+  exporting = true; render();
+  setTimeout(() => {
+    exporting = false; render();
+    if (failExport || view === 'error') errToast('Couldn\'t export the file. Try again.');
+    else toast(`${fileName()} downloaded · sheets KPIs · By Course · Info`);
+  }, 900);
 }
 
 function render() {
@@ -253,7 +303,9 @@ function render() {
     right: `<div class="rp-bar" id="bar">
       <div class="adm-seg adm-seg--sm" role="group" aria-label="Period Type"><button type="button" data-type="week" class="${type === 'week' ? 'is-active' : ''}" aria-pressed="${type === 'week'}">Week</button><button type="button" data-type="month" class="${type === 'month' ? 'is-active' : ''}" aria-pressed="${type === 'month'}">Month</button></div>
       ${LH.PeriodPicker({ id: 'per', type, value: per, min: MIN_DATE, today: TODAY })}
-      <button class="btn-cta" id="xls">${ICON.download}Export Excel</button></div>` });
+      <button class="btn-cta" id="xls"${exporting ? ' aria-busy="true"' : ''}>${exporting ? '<span class="rp-spin" aria-hidden="true"></span>' : ICON.download}Export Excel</button></div>` });
+  document.getElementById('table').closest('.rp-sec').hidden = view === 'error'; // lỗi tải: chỉ khung lỗi, không để bảng trống
+  if (view !== 'ok') { renderState(); return; }
 
   const A = s.pre ? 0 : s.active, PRE = 'Available from release date'; // kỳ trước phát hành: không đủ dữ liệu hoạt động học (BR-RPT-10)
   const rateN = A - s.left; // Active Learners còn làm việc tại ngày chốt
@@ -291,25 +343,26 @@ function render() {
   document.getElementById('q-count').textContent = s.rows.length ? (nq ? `${rows.length} of ${nC(s.rows.length)}` : nC(s.rows.length)) : '';
   const tipOf = (c) => [c.sched ? `Schedule ${c.sched}` : '', role === 'admin' ? `Owner: ${c.owner}` : ''].filter(Boolean).join(' · ');
   const body = rows.length ? rows.map(({ c, v, off }) => `<tr data-course="${c.id}" class="${v.some((x) => x) ? '' : 'is-idle'}"><td class="rp-course"><b title="${esc([c.title, tipOf(c)].filter(Boolean).join(' — '))}">${esc(c.title)}</b><div class="rp-tags"><span class="rp-tag">${c.scope}</span>${c.mand ? '<span class="rp-tag rp-tag--mand">Mandatory</span>' : ''}${off ? `<span class="rp-tag rp-tag--off" title="Unpublished ${P.dmy(P.parse(c.unpub))} · not counted in Total Course">Unpublished</span>` : ''}</div></td>
-      <td class="num c-enr">${bar(v[0], v[0] / mx(0) * 100)}</td><td class="num c-act">${s.pre ? dash : v[1]}</td><td class="num c-comp">${v[2]}</td><td class="num w-pass">${v[4] ? bar(`<span>${f1(v[3] / v[4] * 100)}% <span class="adm-hint">(${v[3]}/${v[4]})</span></span>`, v[3] / v[4] * 100) : dash}</td><td class="num c-hrs">${s.pre ? dash : bar(f1(v[5]), v[5] / mx(5) * 100)}</td><td class="num c-csat">${s.pre || !v[7] ? dash : f1(v[6] / v[7])}</td>
+      <td class="num c-enr">${bar(nf(v[0]), v[0] / mx(0) * 100)}</td><td class="num c-act">${s.pre ? dash : nf(v[1])}</td><td class="num c-comp">${nf(v[2])}</td><td class="num w-pass">${v[4] ? bar(`<span>${f1(v[3] / v[4] * 100)}% <span class="adm-hint">(${nf(v[3])}/${nf(v[4])})</span></span>`, v[3] / v[4] * 100) : dash}</td><td class="num c-hrs">${s.pre ? dash : bar(f1(v[5]), v[5] / mx(5) * 100)}</td><td class="num c-csat">${s.pre || !v[7] ? dash : f1(v[6] / v[7])}</td>
       <td class="t-act"><button type="button" class="rp-x" data-xrow="${c.id}" title="Export learner data" aria-label="Export learner data of ${esc(c.title)}">${ICON.download}</button></td></tr>`).join('')
     : `<tr><td colspan="8">${AdminEmpty({ icon: s.rows.length ? 'search' : 'bookOpen', title: s.rows.length ? `No courses match “${q.trim()}”.` : 'No learning activity in this period.', cta: s.rows.length ? '<button type="button" class="btn-cta btn-cta--outline" data-q-clear>Clear filter</button>' : '', compact: true })}</td></tr>`;
   /* Dòng Total: cộng cột = số trên thẻ (BR-RPT-14); Active ghi số người không trùng như thẻ; luôn tính trên mọi khoá của kỳ, không theo ô lọc */
   const A2 = s.pre ? 0 : s.active;
-  const total = rows.length ? `<tr class="rp-total"><td>Total${nq ? ` <span class="adm-hint">· all ${nC(s.rows.length)}</span>` : ''}</td><td class="num c-enr">${s.enroll}</td><td class="num c-act" title="Unique learners in the period — not the sum of the column">${s.pre ? dash : A2}</td><td class="num c-comp">${s.comp}</td><td class="num w-pass">${s.fs ? `${f1(s.fp / s.fs * 100)}% <span class="adm-hint">(${s.fp}/${s.fs})</span>` : dash}</td><td class="num c-hrs">${s.pre ? dash : f1(s.hours)}</td><td class="num c-csat">${s.pre || !s.ratings ? dash : f1(s.csat)}</td><td class="t-act"></td></tr>` : '';
+  const total = rows.length ? `<tr class="rp-total"><td>Total${nq ? ` <span class="adm-hint">· all ${nC(s.rows.length)}</span>` : ''}</td><td class="num c-enr">${nf(s.enroll)}</td><td class="num c-act" title="Unique learners in the period — not the sum of the column">${s.pre ? dash : nf(A2)}</td><td class="num c-comp">${nf(s.comp)}</td><td class="num w-pass">${s.fs ? `${f1(s.fp / s.fs * 100)}% <span class="adm-hint">(${nf(s.fp)}/${nf(s.fs)})</span>` : dash}</td><td class="num c-hrs">${s.pre ? dash : f1(s.hours)}</td><td class="num c-csat">${s.pre || !s.ratings ? dash : f1(s.csat)}</td><td class="t-act"></td></tr>` : '';
   document.getElementById('table').innerHTML = AdminTable(head, body + total);
   const on = document.querySelector(`#table .rp-th[data-col="${sortCol}"]`); if (on) on.closest('th').setAttribute('aria-sort', sortDir < 0 ? 'descending' : 'ascending');
 }
 
 const fileName = () => per.startsWith('m:') ? `LearningReport_Month-${per.slice(7)}${per.slice(2, 6)}.xlsx` : `LearningReport_Week-${per.slice(10)}${per.slice(7, 9)}${per.slice(2, 6)}.xlsx`;
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('.adm-seg [data-type]'); if (t) { if (t.dataset.type !== type) { per = P.convert(per, t.dataset.type, TODAY); type = t.dataset.type; render(); } return; }
-  if (e.target.closest('#xls')) { toast(`${fileName()} downloaded · sheets KPIs · By Course · Info`); return; }
+  const t = e.target.closest('.adm-seg [data-type]'); if (t) { if (t.dataset.type !== type) { per = P.convert(per, t.dataset.type, TODAY); type = t.dataset.type; load(); } return; }
+  if (e.target.closest('#xls')) { doExport(); return; }
+  if (e.target.closest('[data-retry]')) { failLoad = false; load(); return; }
   const r = e.target.closest('tr[data-course]');
   if (r) { const c = COURSES.find((x) => x.id === r.dataset.course); LHExport.open({ course: c.title, code: c.code, limited: c.scope === 'Restricted', period: per.startsWith('m:') ? per.slice(2) : '', source: 'Learning Report' }); }
 });
 document.addEventListener('click', (e) => { const h = e.target.closest('#table .rp-th'); if (!h) return; const c = h.dataset.col; if (c === sortCol) sortDir = -sortDir; else { sortCol = c; sortDir = c === 'course' ? 1 : -1; } render(); const b = document.querySelector(`#table .rp-th[data-col="${c}"]`); if (b) b.focus(); });
-document.addEventListener('lh-pp-change', (e) => { per = e.detail.value; render(); });
+document.addEventListener('lh-pp-change', (e) => { per = e.detail.value; load(); });
 const clearQ = () => { q = ''; render(); const el = document.getElementById('q'); el.value = ''; el.focus(); };
 document.addEventListener('click', (e) => { if (e.target.closest('#q-x, [data-q-clear]')) clearQ(); });
 document.addEventListener('keydown', (e) => { if (e.target.id === 'q' && e.key === 'Escape' && q) { e.preventDefault(); clearQ(); } });
@@ -317,9 +370,12 @@ document.addEventListener('input', (e) => { if (e.target.id === 'q') { q = e.tar
 
 LH.DemoBar('LH2 · Learning Report (Đợt 2 · Gói 4)', [
   { label: 'Role', key: 'r', options: [['admin', 'Admin L&D'], ['editor', 'Course Creator']] },
-  { label: 'Period', key: 'v', options: [['m11', 'Month 11/2026 (current)'], ['m10', 'Month 10/2026 (before release)'], ['w', 'Week 16/11'], ['empty', 'Week 26/10 (no activity)']] },
+  { label: 'Period', key: 'v', options: [['m11', 'Month 11/2026 (current)'], ['m10', 'Month 10/2026 (before release)'], ['w', 'Week 16/11'], ['empty', 'Week 26/10 (release week, no activity)']] },
+  { label: 'State', key: 's', options: [['ok', 'Normal'], ['loading', 'Loading'], ['error', 'Load error'], ['xerr', 'Export error']] },
 ], (st) => {
   role = LH.admRole(st.r);
+  loadSeq++; exporting = false; pendingExport = false; failLoad = st.s === 'error'; failExport = st.s === 'xerr';
+  view = st.s === 'loading' ? 'loading' : st.s === 'error' ? 'error' : 'ok';
   (({ m11: () => { type = 'month'; per = 'm:2026-11'; }, m10: () => { type = 'month'; per = 'm:2026-10'; }, w: () => { type = 'week'; per = 'w:2026-11-16'; }, empty: () => { type = 'week'; per = 'w:2026-10-26'; } })[st.v] || (() => { type = 'month'; per = 'm:2026-11'; }))(); // link có ?v lạ → về tháng hiện tại
   render();
 });
