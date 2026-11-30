@@ -133,11 +133,11 @@ main > .rp-sec + .rp-sec { margin-top: -4px; }
 <main>
   <div id="head"></div>
   <section class="rp-sec"><div id="kpis"></div></section>
-  <section class="rp-sec"><div class="rp-sec__h rp-tbl-h"><h2>By Course <span class="rp-count" id="q-count" aria-live="polite"></span></h2><label class="rp-filter"><span class="rp-filter__ic" id="q-ic" aria-hidden="true"></span><input id="q" type="search" placeholder="Filter by course name or code" aria-label="Filter courses in this table" autocomplete="off" maxlength="100"><button type="button" class="rp-filter__x" id="q-x" aria-label="Clear filter" hidden></button></label></div><div class="adm-card" id="table"></div></section>
+  <section class="rp-sec"><div class="rp-sec__h rp-tbl-h"><h2>By Course <span class="rp-count" id="q-count" aria-live="polite"></span></h2><label class="rp-filter"><span class="rp-filter__ic" id="q-ic" aria-hidden="true"></span><input id="q" type="search" placeholder="Filter by course name" aria-label="Filter courses in this table" autocomplete="off" maxlength="100"><button type="button" class="rp-filter__x" id="q-x" aria-label="Clear filter" hidden></button></label></div><div class="adm-card" id="table"></div></section>
 </main>
 <script src="../assets/js/components.js?v=1130qa"></script>
 <script src="../assets/js/data.js?v=1126cn"></script>
-<script src="../assets/js/export-modal.js?v=1125a"></script>
+<script src="../assets/js/export-modal.js?v=1130fn"></script>
 <script src="../assets/js/lh2-wave2.js?v=1126cn"></script>
 <script src="../assets/js/period-picker.js?v=1123pp"></script>
 <script>
@@ -333,7 +333,7 @@ function render() {
   const head = [th2('Course', 'Course name', '', 'course'), th2('Enrollments', 'New Course Enrollments', 'num c-enr', 'enr'), th2('Active', 'Active Learners in this course · a learner taking several courses is counted in each row', 'num c-act', 'act'), th2('Completions', 'Course Completions', 'num c-comp', 'comp'), th2('1st-attempt pass', 'First-Attempt Pass Rate (passed/submitted)', 'num w-pass', 'pass'), th2('Hours', 'Learning Hours · total of the course', 'num c-hrs', 'hrs'), th2('CSAT', 'Average Learner Satisfaction Score (1–5)', 'num c-csat', 'csat'), ['', 't-act']];
   const nq = LH.norm(q.trim());
   colPre = s.pre;
-  const rows = s.rows.filter(({ c }) => !nq || LH.norm(c.title).includes(nq) || LH.norm(c.code).includes(nq)).slice().sort(cmpRows);
+  const rows = s.rows.filter(({ c }) => !nq || LH.norm(c.title).includes(nq)).slice().sort(cmpRows);
   const mx = (i) => Math.max(1, ...rows.map((r) => r.v[i]));
   const bar = (txt, w) => `<span class="rp-db" style="--w:${Math.round(w)};">${txt}</span>`; // thanh ngang dưới số, so trong bảng đang xem
   document.getElementById('q-ic').innerHTML = ICON.search;

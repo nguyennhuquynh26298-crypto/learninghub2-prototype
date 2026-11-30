@@ -64,7 +64,9 @@
     if (e.target.closest('#m-export [data-close]')) { document.getElementById('m-export')?.remove(); return; }
     const go = e.target.closest('#ex-go'); if (!go || go.disabled) return;
     const n = +go.dataset.n; const m = document.getElementById('m-export');
-    const name = `${s.code}_${today()}.xlsx`;
+    /* Tên file = tên khoá (web chưa có mã khoá), bỏ ký tự không đặt được trong tên file, tối đa 100 ký tự (D-218, 30/11) */
+    const base = s.course.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100).trim();
+    const name = `${base}_${today()}.xlsx`;
     if (n > 2000 || s.total > 2000) {
       m.querySelector('.modal__body').innerHTML = `<div class="stack gap-12" style="align-items:center;padding:24px 0;text-align:center"><div class="progress" style="width:100%"><i style="width:60%"></i></div><b>Generating file…</b><span class="t-sm muted">You can close this popup. The file keeps generating and downloads when it's ready.</span></div>`;
       go.disabled = true;
