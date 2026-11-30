@@ -207,12 +207,12 @@ const stars = (x) => `<span class="rp-stars" aria-label="${f1(x)} out of 5">${[1
 let q = '';
 /* Bảng By Course sắp bằng tiêu đề cột (như bảng thường): bấm cột → sắp theo cột đó, bấm lại → đảo chiều. Mặc định Enrollments giảm dần.
    Khoá chưa có dữ liệu ở cột tỷ lệ / CSAT luôn xuống cuối, bằng nhau thì Enrollments giảm dần rồi tên A → Z. */
-let sortCol = 'enr', sortDir = -1;
+let sortCol = 'enr', sortDir = -1, colPre = false; // colPre: kỳ trước phát hành, cột Active / Hours / CSAT toàn "—" → không sắp theo số ẩn
 const rateOf = (v, a, b) => (v[b] ? v[a] / v[b] : null);
 const COLS = {
   course: { text: true, get: (r) => r.c.title },
-  enr: { get: (r) => r.v[0] }, act: { get: (r) => r.v[1] }, comp: { get: (r) => r.v[2] },
-  pass: { get: (r) => rateOf(r.v, 3, 4) }, hrs: { get: (r) => r.v[5] }, csat: { get: (r) => rateOf(r.v, 6, 7) },
+  enr: { get: (r) => r.v[0] }, act: { get: (r) => (colPre ? null : r.v[1]) }, comp: { get: (r) => r.v[2] },
+  pass: { get: (r) => rateOf(r.v, 3, 4) }, hrs: { get: (r) => (colPre ? null : r.v[5]) }, csat: { get: (r) => (colPre ? null : rateOf(r.v, 6, 7)) },
 };
 const cmpRows = (a, b) => {
   const C = COLS[sortCol], x = C.get(a), y = C.get(b);
@@ -234,9 +234,9 @@ function kpis(s, k) {
     { label: 'New Course', tip: T.newC, v: s.newC },
     { label: 'Mandatory Courses', tip: T.mand, v: s.mand },
     { label: 'Course Utilization Rate', tip: T.util, v: util == null ? dash : f1(util) + '%', na: pre, cap: `<b>${s.used}/${s.total}</b> courses in use` },
-    { label: 'Active Learners', tip: T.active, v: A || dash, na: pre, // 5a Active Learner Rate; Course Creator không có (BR-RPT-03)
+    { label: 'Active Learners', tip: T.active, v: s.pre ? dash : A, na: pre, // chỉ số đếm: 0 hiện 0 (BR-RPT-04, 10) // 5a Active Learner Rate; Course Creator không có (BR-RPT-03)
       cap: rate == null ? '<b>—</b> of employees' : `<b>${f1(rate)}%</b> of employees`, capNa: rate == null, capTitle: rate == null ? (role === 'admin' ? 'No data in this period' : 'Not available for Course Creator') : `Active Learner Rate · ${rateN} of ${HEADCOUNT} employees` },
-    { label: 'New Enrollments', full: 'New Course Enrollments', tip: T.enroll, v: s.enroll || dash },
+    { label: 'New Enrollments', full: 'New Course Enrollments', tip: T.enroll, v: s.enroll }, // chỉ số đếm: 0 hiện 0, có số từ kỳ đầu tiên (BR-RPT-10)
     { label: 'Avg Learning Hours', full: 'Average Learning Hours', tip: T.hours, v: s.pre || !A ? dash : f1(s.hours / A), unit: 'h', na: pre, cap: `<b>${f1(s.hours)} h</b> in total` },
     { label: 'Avg Completions', full: 'Average Course Completions per Learner', tip: T.comp, v: A ? (s.comp / A).toFixed(2) : dash, na: pre, cap: `<b>${s.comp}</b> completions` },
     { label: 'First-Attempt Pass Rate', tip: T.fpr, v: fpr == null ? dash : f1(fpr) + '%', cap: `<b>${s.fp}/${s.fs}</b> first attempts` },
@@ -257,7 +257,7 @@ function render() {
 
   const A = s.pre ? 0 : s.active, PRE = 'Available from release date'; // kỳ trước phát hành: không đủ dữ liệu hoạt động học (BR-RPT-10)
   const rateN = A - s.left; // Active Learners còn làm việc tại ngày chốt
-  const util = s.pre || !s.total ? null : s.used / s.total * 100, rate = role === 'admin' && A ? rateN / HEADCOUNT * 100 : null, fpr = s.fs ? s.fp / s.fs * 100 : null;
+  const util = s.pre || !s.total ? null : s.used / s.total * 100, rate = role === 'admin' && !s.pre ? rateN / HEADCOUNT * 100 : null, fpr = s.fs ? s.fp / s.fs * 100 : null; // rate: mẫu số là số nhân viên (khác 0) → 0 người active vẫn ra 0.0%
   /* Mỗi chỉ số: tên (rê chuột thấy tên đầy đủ + công thức) → giá trị; "—" rê chuột thấy lý do */
   const lab = (label, tip, full = '', note = '') => `<span class="rp-l" tabindex="0">${esc(label)}<span class="rp-tip" role="tooltip">${full ? `<b>${esc(full)}</b>` : ''}${esc(tip)}${note ? `<span class="rp-tip__n">${esc(note)}</span>` : ''}</span></span>`;
   const T = {
@@ -280,6 +280,7 @@ function render() {
   const th2 = (short, full, cls, col) => [`<button type="button" class="rp-th" data-col="${col}" title="${full}" aria-label="Sort by ${full}">${short}${arrow(col)}</button>`, cls];
   const head = [th2('Course', 'Course name', '', 'course'), th2('Enrollments', 'New Course Enrollments', 'num c-enr', 'enr'), th2('Active', 'Active Learners in this course · a learner taking several courses is counted in each row', 'num c-act', 'act'), th2('Completions', 'Course Completions', 'num c-comp', 'comp'), th2('1st-attempt pass', 'First-Attempt Pass Rate (passed/submitted)', 'num w-pass', 'pass'), th2('Hours', 'Learning Hours · total of the course', 'num c-hrs', 'hrs'), th2('CSAT', 'Average Learner Satisfaction Score (1–5)', 'num c-csat', 'csat'), ['', 't-act']];
   const nq = LH.norm(q.trim());
+  colPre = s.pre;
   const rows = s.rows.filter(({ c }) => !nq || LH.norm(c.title).includes(nq) || LH.norm(c.code).includes(nq)).slice().sort(cmpRows);
   const mx = (i) => Math.max(1, ...rows.map((r) => r.v[i]));
   const bar = (txt, w) => `<span class="rp-db" style="--w:${Math.round(w)};">${txt}</span>`; // thanh ngang dưới số, so trong bảng đang xem
