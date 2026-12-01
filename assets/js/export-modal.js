@@ -16,7 +16,7 @@
     let from = '', to = '';
     if (o.period) { const [y, m] = o.period.split('-'); const last = new Date(+y, +m, 0).getDate(); from = `01/${m}/${y}`; to = `${last}/${m}/${y}`; }
     s = { course: o.course || D.course.title, code: o.code || D.course.code || 'CCAR-F', limited: !!o.limited, total: o.total || 148,
-      sections: [], from, to, sched: o.sched || '', depts: (o.depts || []).slice(), statuses: (o.statuses || []).slice(), source: o.source || '' };
+      sections: [], from, to, sched: o.sched || '', end: o.end || '', today: o.today || '', depts: (o.depts || []).slice(), statuses: (o.statuses || []).slice(), source: o.source || '' };
   };
   reset();
   const opts = () => (s.limited && !s.from && !s.to ? [...BASE, NOT_ENROLLED] : BASE);
@@ -59,7 +59,9 @@
       foot: Button({ label: 'Cancel', variant: 'outline', attrs: 'data-close' }) + Button({ label: 'Export', icon: 'download', attrs: 'id="ex-go"' }) }));
     paint();
   }
-  const today = () => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}${String(d.getMonth() + 1).padStart(2, '0')}${d.getFullYear()}`; };
+  /* Ngày xuất: trang mở popup truyền "hôm nay" của prototype (Learning Report 20/11/2026) để file và màn cùng một ngày; không truyền thì lấy ngày thật */
+  const tday = () => s.today || ymd(new Date());
+  const today = () => tday().split('-').reverse().join('');
   document.addEventListener('click', (e) => {
     if (e.target.closest('#m-export [data-close]')) { document.getElementById('m-export')?.remove(); return; }
     const go = e.target.closest('#ex-go'); if (!go || go.disabled) return;
@@ -97,46 +99,61 @@
   const pad2 = (n) => String(n).padStart(2, '0');
   const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
   const addDays = (iso_, k) => { const d = new Date(iso_ + 'T00:00:00'); d.setDate(d.getDate() + k); return ymd(d); };
-  const capD = (x) => (x && x > '2026-11-30' ? '2026-11-30' : x); // không có ngày sau ngày xuất
+  const capD = (x) => (x && x > tday() ? tday() : x); // không có ngày sau ngày xuất
   const span = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 864e5));
   function buildModel(n, file) {
+    const TODAY_ = tday();
     const secIdx = s.sections.length ? s.sections.slice().sort((a, b) => a - b) : D.course.sessions.map((_, k) => k);
-    const quizzes = []; secIdx.forEach((k) => D.course.sessions[k].lessons.forEach(([t, name]) => { if (t === 'quiz') quizzes.push({ sec: D.course.sessions[k].name, name, tot: /Full Test/.test(name) ? 60 : 32 }); }));
-    const allQuiz = D.course.sessions.reduce((a, x) => a + x.lessons.filter(([t]) => t === 'quiz').length, 0);
+    const allQ = []; D.course.sessions.forEach((x, k) => x.lessons.forEach(([t, name]) => { if (t === 'quiz') allQ.push({ k, sec: x.name, name, tot: /Full Test/.test(name) ? 60 : 32 }); }));
     const vids = D.course.sessions.reduce((a, x) => a + x.lessons.filter(([t]) => t === 'video').length, 0) || 1;
     const stW = (s.statuses.length ? s.statuses.filter((x) => opts().includes(x)) : opts()).map((x) => [x, SHARE[x] || 0]).filter(([, w]) => w > 0);
     const dpW = (s.depts.length ? s.depts : D.hr.departments).map((x) => [x, DEPT[x] || 0.02]);
-    const from = s.from ? iso(s.from) : '2026-10-01', to = s.to ? iso(s.to) : '2026-11-27', TODAY_ = '2026-11-30';
+    let from = s.from ? iso(s.from) : '2026-10-01', to = s.to ? iso(s.to) : TODAY_;
+    if (to > TODAY_) to = TODAY_; if (from > to) from = to; // không có lượt đăng ký sau ngày xuất
+    const overdueCourse = !!s.end && s.end < TODAY_; // đã qua End Date của khoá
     const L = [], Q = [];
     for (let i = 0; i < n; i++) {
       const name = `${FAM[i % 12]} ${MID[(i * 7) % 10]} ${GIV[(i * 3 + Math.floor(i / 12)) % 20]}`, parts = plain(name).split(' ');
       const status = pick((i * 0.6180339887) % 1, stW.length ? stW : [['In Progress', 1]]), dept = pick((i * 0.41421356 + 0.2) % 1, dpW);
-      const enrolled = status !== NOT_ENROLLED, enr = enrolled ? addDays(from, Math.floor(rnd(i, 1) * (span(from, to) + 1))) : null;
+      const id = `TVF${String(1021 + i * 7).padStart(4, '0')}`;
+      const email = `${parts[parts.length - 1]}.${parts.slice(0, -1).join('')}@techvify.com.vn`;
+      /* Dòng Not Enrolled (khoá Restricted): Progress 0, các cột còn lại trống; không có dòng ở sheet Quizzes (BR-EXP-03) */
+      if (status === NOT_ENROLLED) {
+        L.push([id, name, email, dept, null, status, 0, ...(s.sections.length ? [0] : []), null, null, null, null, null, null, null, null, null]);
+        continue;
+      }
+      const enr = addDays(from, Math.floor(rnd(i, 1) * (span(from, to) + 1)));
       const prog = { Completed: 100, 'In Progress': 8 + Math.floor(rnd(i, 2) * 85), Failed: 45 + Math.floor(rnd(i, 2) * 45), 'Access Removed': 10 + Math.floor(rnd(i, 2) * 50), Closed: 30 + Math.floor(rnd(i, 2) * 50), Unenrolled: Math.floor(rnd(i, 2) * 30) }[status] || 0;
-      const qPass = status === 'Completed' ? allQuiz : Math.min(allQuiz - 1, Math.floor(prog / 100 * allQuiz));
       const done = status === 'Completed' ? capD(addDays(enr, 3 + Math.floor(rnd(i, 3) * 20))) : null;
       const failed = status === 'Failed' ? capD(addDays(enr, 5 + Math.floor(rnd(i, 4) * 15))) : null;
       const removed = status === 'Access Removed' ? capD(addDays(enr, 4 + Math.floor(rnd(i, 4) * 15))) : null;
-      const lastD = enrolled ? [capD(addDays(enr, Math.min(span(enr, TODAY_), 1 + Math.floor(rnd(i, 5) * 25)))), done, failed, removed].filter(Boolean).sort().pop() : null; // lần truy cập gần nhất không trước ngày hoàn thành / không đạt / mất quyền
-      const last = lastD ? `${lastD} ${pad2(8 + Math.floor(rnd(i, 6) * 10))}:${pad2(Math.floor(rnd(i, 7) * 60))}` : null;
-      const hrs = enrolled ? Math.round((prog / 100) * (2 + rnd(i, 8) * 6) * 10) / 10 : null;
-      const rating = enrolled && status !== 'Unenrolled' && rnd(i, 9) < (status === 'Completed' ? 0.7 : 0.25) ? 3 + Math.floor(rnd(i, 10) * 3) : null;
-      const secProg = s.sections.length ? (status === 'Completed' ? 100 : Math.floor(Math.min(100, prog * (0.6 + rnd(i, 11) * 0.8)))) : undefined;
-      const id = `TVF${String(1021 + i * 7).padStart(4, '0')}`;
-      L.push([id, name, `${parts[parts.length - 1]}.${parts.slice(0, -1).join('')}@techvify.com.vn`, dept, enr ? { v: enr, t: 'date' } : null, status, prog,
-        ...(secProg === undefined ? [] : [secProg]), `${status === 'Completed' ? vids : Math.floor(prog / 100 * vids)}/${vids}`, `${qPass}/${allQuiz}`,
-        done ? { v: done, t: 'date' } : null, null, last ? { v: last, t: 'datetime' } : null, failed ? { v: failed, t: 'date' } : null, removed ? { v: removed, t: 'date' } : null, hrs, rating]);
-      if (!enrolled) continue;
-      quizzes.forEach((z, k) => {
-        const passIt = status === 'Completed' || rnd(i, 20 + k) < prog / 100;
-        const tried = passIt || rnd(i, 40 + k) < (status === 'Failed' ? 0.9 : 0.35);
-        if (!tried) { Q.push([id, name, z.sec, z.name, 0, null, null, 'Not Attempted', null]); return; }
+      /* Kết quả từng bài thi của cả khoá (luật 3 lượt, điểm chính thức = điểm cao nhất, BR-EXP-05).
+         Completed: đạt mọi bài · Failed: bài đầu dùng hết 3 lượt không đạt · còn lại theo tiến độ. Quizzes Passed ở sheet Learners đếm từ chính kết quả này (BR-EXP-06). */
+      const res = allQ.map((z, k) => {
+        const failIt = status === 'Failed' && k === 0;
+        const passIt = !failIt && (status === 'Completed' || rnd(i, 20 + k) < prog / 100);
+        const tried = failIt || passIt || rnd(i, 40 + k) < 0.35;
+        if (!tried) return { z, used: 0, sc: [], result: 'Not Attempted' };
         const need = Math.ceil(z.tot * 0.8);
-        const used = passIt ? 1 + Math.floor(rnd(i, 60 + k) * 2) : status === 'Failed' && k === 0 ? 3 : 1 + Math.floor(rnd(i, 60 + k) * 2);
+        const used = failIt ? 3 : 1 + Math.floor(rnd(i, 60 + k) * 2);
         const sc = Array.from({ length: used }, (_, a) => (passIt && a === used - 1 ? need + Math.floor(rnd(i, 80 + k) * (z.tot - need + 1)) : Math.floor(z.tot * (0.35 + rnd(i, 90 + k + a) * 0.4))));
-        const best = Math.max(...sc), res = best >= need ? 'Passed' : used >= 3 ? 'Failed' : `Not Passed (${3 - used} attempts left)`;
-        Q.push([id, name, z.sec, z.name, used, sc.map((x) => `${x}/${z.tot}`).join(' · '), `${best}/${z.tot}`, res, res === 'Passed' ? { v: [capD(addDays(enr, 1 + Math.floor(rnd(i, 70 + k) * 12))), done].filter(Boolean).sort()[0], t: 'date' } : null]);
+        const best = Math.max(...sc), result = best >= need ? 'Passed' : used >= 3 ? 'Failed' : `Not Passed (${3 - used} attempts left)`;
+        const passed = result === 'Passed' ? [capD(addDays(enr, 1 + Math.floor(rnd(i, 70 + k) * 12))), done].filter(Boolean).sort()[0] : null;
+        return { z, used, sc, best, result, passed };
       });
+      const qPass = res.filter((r) => r.result === 'Passed').length;
+      const lastD = [capD(addDays(enr, Math.min(span(enr, TODAY_), 1 + Math.floor(rnd(i, 5) * 25)))), done, failed, removed, ...res.map((r) => r.passed)].filter(Boolean).sort().pop(); // lần truy cập gần nhất không trước các mốc khác
+      const last = `${lastD} ${pad2(8 + Math.floor(rnd(i, 6) * 10))}:${pad2(Math.floor(rnd(i, 7) * 60))}`;
+      const hrs = Math.round((prog / 100) * (2 + rnd(i, 8) * 6) * 10) / 10;
+      const rating = status !== 'Unenrolled' && rnd(i, 9) < (status === 'Completed' ? 0.7 : 0.25) ? 3 + Math.floor(rnd(i, 10) * 3) : null;
+      const secProg = s.sections.length ? (status === 'Completed' ? 100 : Math.floor(Math.min(100, prog * (0.6 + rnd(i, 11) * 0.8)))) : undefined;
+      const overdue = overdueCourse && status !== 'Completed' ? 'Yes' : null; // đã qua End Date mà chưa Completed
+      L.push([id, name, email, dept, { v: enr, t: 'date' }, status, prog,
+        ...(secProg === undefined ? [] : [secProg]), `${status === 'Completed' ? vids : Math.floor(prog / 100 * vids)}/${vids}`, `${qPass}/${allQ.length}`,
+        done ? { v: done, t: 'date' } : null, overdue, { v: last, t: 'datetime' }, failed ? { v: failed, t: 'date' } : null, removed ? { v: removed, t: 'date' } : null, hrs, rating]);
+      res.filter((r) => secIdx.includes(r.z.k)).forEach((r) => Q.push(r.used
+        ? [id, name, r.z.sec, r.z.name, r.used, r.sc.map((x) => `${x}/${r.z.tot}`).join(' · '), `${r.best}/${r.z.tot}`, r.result, r.passed ? { v: r.passed, t: 'date' } : null]
+        : [id, name, r.z.sec, r.z.name, 0, null, null, 'Not Attempted', null]));
     }
     const fl = (label, v) => `${label}: ${v && v.length ? v : 'All'}`;
     const filters = [fl('Section', s.sections.map((k) => `Section ${k + 1}`).join(', ')), fl('Enrollment Date', s.from || s.to ? `${s.from || '…'} – ${s.to || '…'}` : ''), fl('Department', s.depts.join(', ')), fl('Learning Status', s.statuses.join(', '))].join(' · ');
@@ -150,7 +167,7 @@
           { h: 'Failed Date', w: 13, t: 'date' }, { h: 'Access Removed Date', w: 18, t: 'date' }, { h: 'Learning Hours', w: 13, t: 'dec1' }, { h: 'Course Rating', w: 12, t: 'int' }], rows: L },
         { name: 'Quizzes', cols: [{ h: 'Employee ID', w: 12, t: 'text' }, { h: 'Full Name', w: 24, t: 'text' }, { h: 'Section', w: 40, t: 'text' }, { h: 'Quiz', w: 44, t: 'text' }, { h: 'Attempts Used / 3', w: 15, t: 'int' },
           { h: 'Score per Attempt', w: 24, t: 'text' }, { h: 'Final Score', w: 11, t: 'text' }, { h: 'Result', w: 26, t: 'text' }, { h: 'Passed Date', w: 13, t: 'date' }], rows: Q },
-        { name: 'Info', kind: 'kv', rows: [['Exported By', 'Nguyễn Thu Hà'], ['Exported At', { v: `${ymd(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`, t: 'datetime' }], ['Filters', filters], ['Course Schedule', s.sched || 'No schedule']] },
+        { name: 'Info', kind: 'kv', rows: [['Exported By', 'Nguyễn Thu Hà'], ['Exported At', { v: `${TODAY_} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`, t: 'datetime' }], ['Filters', filters], ['Course Schedule', s.sched || 'No schedule']] },
       ],
     };
   }

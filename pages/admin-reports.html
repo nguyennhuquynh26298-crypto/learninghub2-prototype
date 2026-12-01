@@ -137,8 +137,8 @@ main > .rp-sec + .rp-sec { margin-top: -4px; }
 </main>
 <script src="../assets/js/components.js?v=1130qa"></script>
 <script src="../assets/js/data.js?v=1126cn"></script>
-<script src="../assets/js/xlsx-file.js?v=1201x"></script>
-<script src="../assets/js/export-modal.js?v=1201x"></script>
+<script src="../assets/js/xlsx-file.js?v=1201y"></script>
+<script src="../assets/js/export-modal.js?v=1201y"></script>
 <script src="../assets/js/lh2-wave2.js?v=1126cn"></script>
 <script src="../assets/js/period-picker.js?v=1123pp"></script>
 <script>
@@ -295,17 +295,18 @@ const KPI_FORMULA = {
 };
 function reportModel() {
   const s = compute(), cur = P.isCurrent(per, TODAY), asOf = cur ? TODAY : ((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(P.end(per));
+  const NA = 'No data in this period'; // Note = đúng chữ chú thích "—" trên màn (3.5)
   const PRE = 'Available from release date', perLabel = P.label(per), asOfD = { v: asOf, t: 'date' };
   const A = s.pre ? 0 : s.active, rateN = A - s.left;
   const k = (n, en, vi, val, num, den, f, note = '') => [n, en, vi, val, num, den, f, perLabel, asOfD, note];
   const cnt = (v) => ({ v, t: 'int' }), pct = (a, b) => (b ? { v: a / b, t: 'pct' } : null), dec = (a, b, t) => (b ? { v: a / b, t } : null);
   const pre = (x, why) => (s.pre ? [null, null, null, PRE] : [x, ...why]);
-  const util = pre(pct(s.used, s.total), [cnt(s.used), cnt(s.total), s.total ? '' : 'No courses at the cut-off date']);
+  const util = pre(pct(s.used, s.total), [cnt(s.used), cnt(s.total), s.total ? '' : NA]);
   const act = s.pre ? [null, PRE] : [cnt(A), ''];
   const rate = s.pre ? [null, null, null, PRE] : role !== 'admin' ? [null, null, null, 'Not available for Course Creator'] : [pct(rateN, HEADCOUNT), cnt(rateN), cnt(HEADCOUNT), ''];
-  const hrs = pre(dec(s.hours, A, 'dec1'), [{ v: s.hours, t: 'dec1' }, cnt(A), A ? '' : 'No active learners in this period']);
-  const comp = pre(dec(s.comp, A, 'dec2'), [cnt(s.comp), cnt(A), A ? '' : 'No active learners in this period']);
-  const fpr = [pct(s.fp, s.fs), cnt(s.fp), cnt(s.fs), s.fs ? '' : 'No first attempts in this period'];
+  const hrs = pre(dec(s.hours, A, 'dec1'), [{ v: s.hours, t: 'dec1' }, cnt(A), A ? '' : NA]);
+  const comp = pre(dec(s.comp, A, 'dec2'), [cnt(s.comp), cnt(A), A ? '' : NA]);
+  const fpr = [pct(s.fp, s.fs), cnt(s.fp), cnt(s.fs), s.fs ? '' : NA];
   const csat = s.pre ? [null, null, null, PRE] : [s.ratings ? { v: s.csat, t: 'dec1' } : null, cnt(s.csatSum), cnt(s.ratings), s.ratings ? '' : 'No ratings in this period'];
   const kpiRows = [
     k('1', 'Total Course', 'Tổng số khoá học hiện có', cnt(s.total), null, null, KPI_FORMULA.total),
@@ -419,7 +420,7 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#xls')) { doExport(); return; }
   if (e.target.closest('[data-retry]')) { failLoad = false; load(); return; }
   const r = e.target.closest('tr[data-course]');
-  if (r) { const c = COURSES.find((x) => x.id === r.dataset.course); LHExport.open({ course: c.title, code: c.code, limited: c.scope === 'Restricted', sched: c.sched, period: per.startsWith('m:') ? per.slice(2) : '', source: 'Learning Report' }); }
+  if (r) { const c = COURSES.find((x) => x.id === r.dataset.course); LHExport.open({ course: c.title, code: c.code, limited: c.scope === 'Restricted', sched: c.sched, end: c.end, today: TODAY, period: per.startsWith('m:') ? per.slice(2) : '', source: 'Learning Report' }); }
 });
 document.addEventListener('click', (e) => { const h = e.target.closest('#table .rp-th'); if (!h) return; const c = h.dataset.col; if (c === sortCol) sortDir = -sortDir; else { sortCol = c; sortDir = c === 'course' ? 1 : -1; } render(); const b = document.querySelector(`#table .rp-th[data-col="${c}"]`); if (b) b.focus(); });
 document.addEventListener('lh-pp-change', (e) => { per = e.detail.value; load(); });
@@ -432,7 +433,7 @@ document.addEventListener('input', (e) => { if (e.target.id === 'q') { q = e.tar
 let demo = null;
 const showFile = (x) => {
   if (x === 'report') LHX.openPreview(reportModel(), { onClose: () => demo && demo.set('x', 'off') });
-  else if (x === 'data') { const r = compute().rows[0]; const c = r ? r.c : COURSES[0]; LHX.openPreview(LHExport.model({ course: c.title, limited: c.scope === 'Restricted', sched: c.sched, period: per.startsWith('m:') ? per.slice(2) : '' }), { onClose: () => demo && demo.set('x', 'off') }); }
+  else if (x === 'data') { const r = compute().rows[0]; const c = r ? r.c : COURSES[0]; LHX.openPreview(LHExport.model({ course: c.title, limited: c.scope === 'Restricted', sched: c.sched, end: c.end, today: TODAY, period: per.startsWith('m:') ? per.slice(2) : '' }), { onClose: () => demo && demo.set('x', 'off') }); }
 };
 demo = LH.DemoBar('LH2 · Learning Report (Đợt 2 · Gói 4)', [
   { label: 'Role', key: 'r', options: [['admin', 'Admin L&D'], ['editor', 'Course Creator']] },
