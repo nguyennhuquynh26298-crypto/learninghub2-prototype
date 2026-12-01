@@ -16,7 +16,7 @@
     let from = '', to = '';
     if (o.period) { const [y, m] = o.period.split('-'); const last = new Date(+y, +m, 0).getDate(); from = `01/${m}/${y}`; to = `${last}/${m}/${y}`; }
     s = { course: o.course || D.course.title, code: o.code || D.course.code || 'CCAR-F', limited: !!o.limited, total: o.total || 148,
-      sections: [], from, to, depts: (o.depts || []).slice(), statuses: (o.statuses || []).slice(), source: o.source || '' };
+      sections: [], from, to, sched: o.sched || '', depts: (o.depts || []).slice(), statuses: (o.statuses || []).slice(), source: o.source || '' };
   };
   reset();
   const opts = () => (s.limited && !s.from && !s.to ? [...BASE, NOT_ENROLLED] : BASE);
@@ -65,13 +65,18 @@
     const go = e.target.closest('#ex-go'); if (!go || go.disabled) return;
     const n = +go.dataset.n; const m = document.getElementById('m-export');
     /* Tên file = tên khoá (web chưa có mã khoá), bỏ ký tự không đặt được trong tên file, tối đa 100 ký tự (D-218, 30/11) */
-    const base = s.course.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100).trim();
-    const name = `${base}_${today()}.xlsx`;
+    const name = fileOf();
+    /* Prototype tải file .xlsx thật theo mẫu (3.2, 01/12); lỗi → "Couldn't export the file. Try again." */
+    const model = buildModel(n, name);
+    const fail = () => (LH.toastErr || toast)('Couldn\'t export the file. Try again.');
     if (n > 2000 || s.total > 2000) {
       m.querySelector('.modal__body').innerHTML = `<div class="stack gap-12" style="align-items:center;padding:24px 0;text-align:center"><div class="progress" style="width:100%"><i style="width:60%"></i></div><b>Generating file…</b><span class="t-sm muted">You can close this popup. The file keeps generating and downloads when it's ready.</span></div>`;
       go.disabled = true;
-      setTimeout(() => { document.getElementById('m-export')?.remove(); toast(`Exported ${n} learners · ${name}`); }, 1500);
-    } else { m.remove(); toast(`Exported ${n} learners · ${name}`); }
+      Promise.all([LHX.download(model), new Promise((r) => setTimeout(r, 1500))]).then(() => { document.getElementById('m-export')?.remove(); toast(`Exported ${n} learners · ${name}`); }, () => { document.getElementById('m-export')?.remove(); fail(); });
+    } else {
+      go.disabled = true; go.innerHTML = '<span class="xv-spin" aria-hidden="true"></span>Export';
+      LHX.download(model).then(() => { m.remove(); toast(`Exported ${n} learners · ${name}`); }, () => { go.disabled = false; go.innerHTML = ICON.download + 'Export'; fail(); });
+    }
   });
   document.addEventListener('change', (e) => {
     const t = e.target; if (!t.closest || !t.closest('#m-export')) return;
@@ -80,5 +85,77 @@
     if (t.matches('[data-ex-from]')) { s.from = t.value.trim(); paint(); }
     if (t.matches('[data-ex-to]')) { s.to = t.value.trim(); paint(); }
   });
-  window.LHExport = { open };
+  /* ---------- Nội dung file — doc Learning Data Export 3.2 (v1.3) ----------
+     Sheet Learners (1 dòng / học viên, đúng bộ lọc) · Quizzes (học viên × bài thi trong phạm vi Section) · Info.
+     Số liệu học viên là dữ liệu mẫu sinh cố định theo thứ tự dòng, chỉ để xem khuôn file. */
+  const FAM = ['Nguyễn', 'Trần', 'Lê', 'Phạm', 'Hoàng', 'Vũ', 'Đỗ', 'Bùi', 'Ngô', 'Đặng', 'Phan', 'Dương'];
+  const MID = ['Thị', 'Văn', 'Minh', 'Thu', 'Hoàng', 'Ngọc', 'Quang', 'Thanh', 'Đức', 'Hải'];
+  const GIV = ['Anh', 'Nam', 'Trang', 'Huy', 'Lan', 'Thịnh', 'Hà', 'Long', 'Mai', 'Tùng', 'Linh', 'Phương', 'Hiếu', 'Dũng', 'Ngân', 'Khánh', 'Sơn', 'Yến', 'Tuấn', 'Hương'];
+  const plain = (x) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  const rnd = (i, k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };
+  const pick = (u, w) => { const tot = w.reduce((a, [, x]) => a + x, 0); let c = 0; for (const [v, x] of w) { c += x / tot; if (u < c) return v; } return w[w.length - 1][0]; };
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  const addDays = (iso_, k) => { const d = new Date(iso_ + 'T00:00:00'); d.setDate(d.getDate() + k); return ymd(d); };
+  const capD = (x) => (x && x > '2026-11-30' ? '2026-11-30' : x); // không có ngày sau ngày xuất
+  const span = (a, b) => Math.max(0, Math.round((new Date(b) - new Date(a)) / 864e5));
+  function buildModel(n, file) {
+    const secIdx = s.sections.length ? s.sections.slice().sort((a, b) => a - b) : D.course.sessions.map((_, k) => k);
+    const quizzes = []; secIdx.forEach((k) => D.course.sessions[k].lessons.forEach(([t, name]) => { if (t === 'quiz') quizzes.push({ sec: D.course.sessions[k].name, name, tot: /Full Test/.test(name) ? 60 : 32 }); }));
+    const allQuiz = D.course.sessions.reduce((a, x) => a + x.lessons.filter(([t]) => t === 'quiz').length, 0);
+    const vids = D.course.sessions.reduce((a, x) => a + x.lessons.filter(([t]) => t === 'video').length, 0) || 1;
+    const stW = (s.statuses.length ? s.statuses.filter((x) => opts().includes(x)) : opts()).map((x) => [x, SHARE[x] || 0]).filter(([, w]) => w > 0);
+    const dpW = (s.depts.length ? s.depts : D.hr.departments).map((x) => [x, DEPT[x] || 0.02]);
+    const from = s.from ? iso(s.from) : '2026-10-01', to = s.to ? iso(s.to) : '2026-11-27', TODAY_ = '2026-11-30';
+    const L = [], Q = [];
+    for (let i = 0; i < n; i++) {
+      const name = `${FAM[i % 12]} ${MID[(i * 7) % 10]} ${GIV[(i * 3 + Math.floor(i / 12)) % 20]}`, parts = plain(name).split(' ');
+      const status = pick((i * 0.6180339887) % 1, stW.length ? stW : [['In Progress', 1]]), dept = pick((i * 0.41421356 + 0.2) % 1, dpW);
+      const enrolled = status !== NOT_ENROLLED, enr = enrolled ? addDays(from, Math.floor(rnd(i, 1) * (span(from, to) + 1))) : null;
+      const prog = { Completed: 100, 'In Progress': 8 + Math.floor(rnd(i, 2) * 85), Failed: 45 + Math.floor(rnd(i, 2) * 45), 'Access Removed': 10 + Math.floor(rnd(i, 2) * 50), Closed: 30 + Math.floor(rnd(i, 2) * 50), Unenrolled: Math.floor(rnd(i, 2) * 30) }[status] || 0;
+      const qPass = status === 'Completed' ? allQuiz : Math.min(allQuiz - 1, Math.floor(prog / 100 * allQuiz));
+      const done = status === 'Completed' ? capD(addDays(enr, 3 + Math.floor(rnd(i, 3) * 20))) : null;
+      const failed = status === 'Failed' ? capD(addDays(enr, 5 + Math.floor(rnd(i, 4) * 15))) : null;
+      const removed = status === 'Access Removed' ? capD(addDays(enr, 4 + Math.floor(rnd(i, 4) * 15))) : null;
+      const lastD = enrolled ? [capD(addDays(enr, Math.min(span(enr, TODAY_), 1 + Math.floor(rnd(i, 5) * 25)))), done, failed, removed].filter(Boolean).sort().pop() : null; // lần truy cập gần nhất không trước ngày hoàn thành / không đạt / mất quyền
+      const last = lastD ? `${lastD} ${pad2(8 + Math.floor(rnd(i, 6) * 10))}:${pad2(Math.floor(rnd(i, 7) * 60))}` : null;
+      const hrs = enrolled ? Math.round((prog / 100) * (2 + rnd(i, 8) * 6) * 10) / 10 : null;
+      const rating = enrolled && status !== 'Unenrolled' && rnd(i, 9) < (status === 'Completed' ? 0.7 : 0.25) ? 3 + Math.floor(rnd(i, 10) * 3) : null;
+      const secProg = s.sections.length ? (status === 'Completed' ? 100 : Math.floor(Math.min(100, prog * (0.6 + rnd(i, 11) * 0.8)))) : undefined;
+      const id = `TVF${String(1021 + i * 7).padStart(4, '0')}`;
+      L.push([id, name, `${parts[parts.length - 1]}.${parts.slice(0, -1).join('')}@techvify.com.vn`, dept, enr ? { v: enr, t: 'date' } : null, status, prog,
+        ...(secProg === undefined ? [] : [secProg]), `${status === 'Completed' ? vids : Math.floor(prog / 100 * vids)}/${vids}`, `${qPass}/${allQuiz}`,
+        done ? { v: done, t: 'date' } : null, null, last ? { v: last, t: 'datetime' } : null, failed ? { v: failed, t: 'date' } : null, removed ? { v: removed, t: 'date' } : null, hrs, rating]);
+      if (!enrolled) continue;
+      quizzes.forEach((z, k) => {
+        const passIt = status === 'Completed' || rnd(i, 20 + k) < prog / 100;
+        const tried = passIt || rnd(i, 40 + k) < (status === 'Failed' ? 0.9 : 0.35);
+        if (!tried) { Q.push([id, name, z.sec, z.name, 0, null, null, 'Not Attempted', null]); return; }
+        const need = Math.ceil(z.tot * 0.8);
+        const used = passIt ? 1 + Math.floor(rnd(i, 60 + k) * 2) : status === 'Failed' && k === 0 ? 3 : 1 + Math.floor(rnd(i, 60 + k) * 2);
+        const sc = Array.from({ length: used }, (_, a) => (passIt && a === used - 1 ? need + Math.floor(rnd(i, 80 + k) * (z.tot - need + 1)) : Math.floor(z.tot * (0.35 + rnd(i, 90 + k + a) * 0.4))));
+        const best = Math.max(...sc), res = best >= need ? 'Passed' : used >= 3 ? 'Failed' : `Not Passed (${3 - used} attempts left)`;
+        Q.push([id, name, z.sec, z.name, used, sc.map((x) => `${x}/${z.tot}`).join(' · '), `${best}/${z.tot}`, res, res === 'Passed' ? { v: [capD(addDays(enr, 1 + Math.floor(rnd(i, 70 + k) * 12))), done].filter(Boolean).sort()[0], t: 'date' } : null]);
+      });
+    }
+    const fl = (label, v) => `${label}: ${v && v.length ? v : 'All'}`;
+    const filters = [fl('Section', s.sections.map((k) => `Section ${k + 1}`).join(', ')), fl('Enrollment Date', s.from || s.to ? `${s.from || '…'} – ${s.to || '…'}` : ''), fl('Department', s.depts.join(', ')), fl('Learning Status', s.statuses.join(', '))].join(' · ');
+    const now = new Date();
+    return {
+      file,
+      sheets: [
+        { name: 'Learners', cols: [{ h: 'Employee ID', w: 12, t: 'text' }, { h: 'Full Name', w: 24, t: 'text' }, { h: 'Email', w: 32, t: 'text' }, { h: 'Department', w: 15, t: 'text' }, { h: 'Enrollment Date', w: 14, t: 'date' },
+          { h: 'Learning Status', w: 15, t: 'text' }, { h: 'Progress (%)', w: 12, t: 'int' }, ...(s.sections.length ? [{ h: 'Progress in selected Sections (%)', w: 18, t: 'int' }] : []),
+          { h: 'Videos Watched', w: 14, t: 'text' }, { h: 'Quizzes Passed', w: 14, t: 'text' }, { h: 'Completion Date', w: 15, t: 'date' }, { h: 'Overdue', w: 9, t: 'text' }, { h: 'Last Accessed', w: 17, t: 'datetime' },
+          { h: 'Failed Date', w: 13, t: 'date' }, { h: 'Access Removed Date', w: 18, t: 'date' }, { h: 'Learning Hours', w: 13, t: 'dec1' }, { h: 'Course Rating', w: 12, t: 'int' }], rows: L },
+        { name: 'Quizzes', cols: [{ h: 'Employee ID', w: 12, t: 'text' }, { h: 'Full Name', w: 24, t: 'text' }, { h: 'Section', w: 40, t: 'text' }, { h: 'Quiz', w: 44, t: 'text' }, { h: 'Attempts Used / 3', w: 15, t: 'int' },
+          { h: 'Score per Attempt', w: 24, t: 'text' }, { h: 'Final Score', w: 11, t: 'text' }, { h: 'Result', w: 26, t: 'text' }, { h: 'Passed Date', w: 13, t: 'date' }], rows: Q },
+        { name: 'Info', kind: 'kv', rows: [['Exported By', 'Nguyễn Thu Hà'], ['Exported At', { v: `${ymd(now)} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`, t: 'datetime' }], ['Filters', filters], ['Course Schedule', s.sched || 'No schedule']] },
+      ],
+    };
+  }
+  const fileOf = () => `${s.course.replace(/[\\/:*?"<>|]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100).trim()}_${today()}.xlsx`;
+  /* Cho thanh DEMO xem trước file: cùng bộ lọc mặc định như lúc mở popup */
+  function model(o = {}) { const keep = s; reset(o); const m = buildModel(estimate(), fileOf()); s = keep; return m; }
+  window.LHExport = { open, model };
 })();

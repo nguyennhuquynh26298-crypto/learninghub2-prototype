@@ -137,7 +137,8 @@ main > .rp-sec + .rp-sec { margin-top: -4px; }
 </main>
 <script src="../assets/js/components.js?v=1130qa"></script>
 <script src="../assets/js/data.js?v=1126cn"></script>
-<script src="../assets/js/export-modal.js?v=1130fn"></script>
+<script src="../assets/js/xlsx-file.js?v=1201x"></script>
+<script src="../assets/js/export-modal.js?v=1201x"></script>
 <script src="../assets/js/lh2-wave2.js?v=1126cn"></script>
 <script src="../assets/js/period-picker.js?v=1123pp"></script>
 <script>
@@ -206,7 +207,7 @@ function compute(pp = per) {
     newC: mine.filter((c) => inPer(c.pub)).length,                            // Publish lần đầu trong kỳ — cả Week và Month
     mand: total.filter((c) => c.mand && (!c.end || d(c.end) >= cut)).length, // không đặt Ngày kết thúc = còn hiệu lực
     used: rows.filter((r) => (r.v[0] > 0 || r.v[1] > 0) && !r.off).length,     // có lượt đăng ký mới hoặc có người học trong kỳ (D-210); tử số thuộc Total Course (BR-RPT-11)
-    enroll: sum(0), comp: sum(2), fp: sum(3), fs: sum(4), hours, csat: ratings ? sum(6) / ratings : null, ratings,
+    enroll: sum(0), comp: sum(2), fp: sum(3), fs: sum(4), hours, csat: ratings ? sum(6) / ratings : null, csatSum: sum(6), ratings,
   };
 }
 
@@ -282,16 +283,75 @@ function errToast(text) {
   const t = document.createElement('div'); t.className = 'toast toast--err'; t.setAttribute('role', 'alert'); t.innerHTML = ICON.alert + esc(text);
   host.appendChild(t); setTimeout(() => t.remove(), 4000);
 }
-/* Export Excel: luôn xuất kỳ đang chọn; đang tạo file thì quay vòng, bấm thêm không tạo file thứ hai */
+LH.toastErr = errToast; // popup xem trước / Export Data dùng chung câu lỗi
+/* Nội dung file Excel của kỳ đang chọn — doc Learning Report 3.5 (v1.14). Cùng số với màn (BR-RPT-09): lấy từ compute() như thẻ và bảng.
+   Sheet KPIs 11 dòng (thêm 5a) · By Course cùng dòng và thứ tự như bảng trên màn, không theo ô lọc, có dòng Total · Info. "—" trên màn → ô Value trống, Note ghi lý do. */
+const EXPORTER = { admin: 'Nguyễn Thu Hà', editor: CREATOR };
+const KPI_FORMULA = {
+  total: 'Courses in Published status at the cut-off date', newC: 'Courses published for the first time in the period', mand: 'Published courses marked Mandatory Course, not past End Date at the cut-off date',
+  util: 'Courses in use in the period ÷ Total Course × 100', active: 'Unique learners with at least 1 learning activity in the period', rate: 'Active Learners still employed at the cut-off date ÷ employees at the cut-off date × 100',
+  enroll: 'New enrollments in the period', hours: 'Total learning hours in the period ÷ Active Learners', comp: 'Course completions in the period ÷ Active Learners',
+  fpr: 'Attempt 1 passed ÷ attempt 1 submitted in the period × 100', csat: 'Sum of course ratings (1–5) ÷ number of ratings in the period',
+};
+function reportModel() {
+  const s = compute(), cur = P.isCurrent(per, TODAY), asOf = cur ? TODAY : ((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(P.end(per));
+  const PRE = 'Available from release date', perLabel = P.label(per), asOfD = { v: asOf, t: 'date' };
+  const A = s.pre ? 0 : s.active, rateN = A - s.left;
+  const k = (n, en, vi, val, num, den, f, note = '') => [n, en, vi, val, num, den, f, perLabel, asOfD, note];
+  const cnt = (v) => ({ v, t: 'int' }), pct = (a, b) => (b ? { v: a / b, t: 'pct' } : null), dec = (a, b, t) => (b ? { v: a / b, t } : null);
+  const pre = (x, why) => (s.pre ? [null, null, null, PRE] : [x, ...why]);
+  const util = pre(pct(s.used, s.total), [cnt(s.used), cnt(s.total), s.total ? '' : 'No courses at the cut-off date']);
+  const act = s.pre ? [null, PRE] : [cnt(A), ''];
+  const rate = s.pre ? [null, null, null, PRE] : role !== 'admin' ? [null, null, null, 'Not available for Course Creator'] : [pct(rateN, HEADCOUNT), cnt(rateN), cnt(HEADCOUNT), ''];
+  const hrs = pre(dec(s.hours, A, 'dec1'), [{ v: s.hours, t: 'dec1' }, cnt(A), A ? '' : 'No active learners in this period']);
+  const comp = pre(dec(s.comp, A, 'dec2'), [cnt(s.comp), cnt(A), A ? '' : 'No active learners in this period']);
+  const fpr = [pct(s.fp, s.fs), cnt(s.fp), cnt(s.fs), s.fs ? '' : 'No first attempts in this period'];
+  const csat = s.pre ? [null, null, null, PRE] : [s.ratings ? { v: s.csat, t: 'dec1' } : null, cnt(s.csatSum), cnt(s.ratings), s.ratings ? '' : 'No ratings in this period'];
+  const kpiRows = [
+    k('1', 'Total Course', 'Tổng số khoá học hiện có', cnt(s.total), null, null, KPI_FORMULA.total),
+    k('2', 'New Course', 'Số khoá học mới', cnt(s.newC), null, null, KPI_FORMULA.newC),
+    k('3', 'Mandatory Courses', 'Số khoá học bắt buộc', cnt(s.mand), null, null, KPI_FORMULA.mand),
+    k('4', 'Course Utilization Rate', 'Tỷ lệ khoá học được sử dụng', util[0], util[1], util[2], KPI_FORMULA.util, util[3]),
+    k('5', 'Active Learners', 'Số học viên active', act[0], null, null, KPI_FORMULA.active, act[1]),
+    k('5a', 'Active Learner Rate', 'Tỷ lệ học viên active', rate[0], rate[1], rate[2], KPI_FORMULA.rate, rate[3]),
+    k('6', 'New Course Enrollments', 'Lượt đăng ký khoá mới', cnt(s.enroll), null, null, KPI_FORMULA.enroll),
+    k('7', 'Average Learning Hours', 'Số giờ học trung bình / người', hrs[0], hrs[1], hrs[2], KPI_FORMULA.hours, hrs[3]),
+    k('8', 'Average Course Completions per Learner', 'Số khoá hoàn thành trung bình / người', comp[0], comp[1], comp[2], KPI_FORMULA.comp, comp[3]),
+    k('9', 'First-Attempt Pass Rate', 'Tỷ lệ đạt ngay lần đầu', fpr[0], fpr[1], fpr[2], KPI_FORMULA.fpr, fpr[3]),
+    k('10', 'Average Learner Satisfaction Score (CSAT)', 'Mức độ hài lòng của học viên', csat[0], csat[1], csat[2], KPI_FORMULA.csat, csat[3]),
+  ];
+  colPre = s.pre;
+  const rows = s.rows.slice().sort(cmpRows); // cùng thứ tự đang sắp trên màn, không theo ô lọc
+  const admin = role === 'admin';
+  const cols = [{ h: 'Course', w: 46, t: 'text' }, { h: 'Status', w: 12, t: 'text' }, { h: 'Scope', w: 13, t: 'text' }, { h: 'Mandatory', w: 11, t: 'text' }, { h: 'Schedule', w: 20, t: 'text' },
+    ...(admin ? [{ h: 'Owner', w: 20, t: 'text' }] : []),
+    { h: 'New Course Enrollments', w: 13, t: 'int' }, { h: 'Active Learners', w: 10, t: 'int' }, { h: 'Course Completions', w: 12, t: 'int' }, { h: 'First-Attempt Passed', w: 12, t: 'int' }, { h: 'First-Attempt Submitted', w: 13, t: 'int' },
+    { h: 'First-Attempt Pass Rate', w: 13, t: 'pct' }, { h: 'Learning Hours', w: 10, t: 'dec1' }, { h: 'Ratings', w: 9, t: 'int' }, { h: 'CSAT', w: 8, t: 'dec1' }];
+  const byCourse = rows.map(({ c, v, off }) => [c.title, off ? 'Unpublished' : 'Published', c.scope, c.mand ? 'Yes' : '', c.sched || '', ...(admin ? [c.owner] : []),
+    v[0], s.pre ? null : v[1], v[2], v[3], v[4], v[4] ? v[3] / v[4] : null, s.pre ? null : v[5], v[7], s.pre || !v[7] ? null : v[6] / v[7]]);
+  const total = rows.length ? ['Total', '', '', '', '', ...(admin ? [''] : []), s.enroll, s.pre ? null : A, s.comp, s.fp, s.fs, s.fs ? s.fp / s.fs : null, s.pre ? null : s.hours, s.ratings, s.pre || !s.ratings ? null : s.csat] : null;
+  const now = new Date();
+  return {
+    file: fileName(),
+    sheets: [
+      { name: 'KPIs', cols: [{ h: '#', w: 5, t: 'text' }, { h: 'KPI', w: 38, t: 'text' }, { h: 'Chỉ số', w: 34, t: 'text' }, { h: 'Value', w: 10, t: 'int' }, { h: 'Numerator', w: 11, t: 'int' }, { h: 'Denominator', w: 12, t: 'int' },
+        { h: 'Formula', w: 58, t: 'text' }, { h: 'Period', w: 20, t: 'text' }, { h: 'As Of', w: 12, t: 'date' }, { h: 'Note', w: 32, t: 'text' }], rows: kpiRows },
+      { name: 'By Course', cols, rows: byCourse, total },
+      { name: 'Info', kind: 'kv', rows: [['Exported By', EXPORTER[role]], ['Exported At', { v: `${TODAY} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, t: 'datetime' }],
+        ['Period', `${per.startsWith('m:') ? 'Month' : 'Week'} ${perLabel}`], ['As Of', asOfD], ['Scope', admin ? 'All courses' : 'Courses you own'],
+        ['Notes', 'Active Learners of a month is not the sum of its weeks: a learner active in several weeks is counted once.']] },
+    ],
+  };
+}
+/* Export Excel: luôn xuất kỳ đang chọn; đang tạo file thì quay vòng, bấm thêm không tạo file thứ hai. Prototype tải file .xlsx thật (mẫu file, 01/12) */
 function doExport() {
   if (exporting) return;
   if (view === 'loading') { pendingExport = true; exporting = true; render(); return; } // chờ số của kỳ đang chọn (BR-RPT-09, 15)
   exporting = true; render();
-  setTimeout(() => {
-    exporting = false; render();
-    if (failExport || view === 'error') errToast('Couldn\'t export the file. Try again.');
-    else toast(`${fileName()} downloaded · sheets KPIs · By Course · Info`);
-  }, 900);
+  const done = (ok) => { exporting = false; render(); ok ? toast(`${fileName()} downloaded`) : errToast('Couldn\'t export the file. Try again.'); };
+  if (failExport || view === 'error') { setTimeout(() => done(false), 900); return; }
+  const model = reportModel();
+  Promise.all([LHX.download(model), new Promise((r) => setTimeout(r, 600))]).then(() => done(true), () => done(false));
 }
 
 function render() {
@@ -359,7 +419,7 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('#xls')) { doExport(); return; }
   if (e.target.closest('[data-retry]')) { failLoad = false; load(); return; }
   const r = e.target.closest('tr[data-course]');
-  if (r) { const c = COURSES.find((x) => x.id === r.dataset.course); LHExport.open({ course: c.title, code: c.code, limited: c.scope === 'Restricted', period: per.startsWith('m:') ? per.slice(2) : '', source: 'Learning Report' }); }
+  if (r) { const c = COURSES.find((x) => x.id === r.dataset.course); LHExport.open({ course: c.title, code: c.code, limited: c.scope === 'Restricted', sched: c.sched, period: per.startsWith('m:') ? per.slice(2) : '', source: 'Learning Report' }); }
 });
 document.addEventListener('click', (e) => { const h = e.target.closest('#table .rp-th'); if (!h) return; const c = h.dataset.col; if (c === sortCol) sortDir = -sortDir; else { sortCol = c; sortDir = c === 'course' ? 1 : -1; } render(); const b = document.querySelector(`#table .rp-th[data-col="${c}"]`); if (b) b.focus(); });
 document.addEventListener('lh-pp-change', (e) => { per = e.detail.value; load(); });
@@ -368,16 +428,24 @@ document.addEventListener('click', (e) => { if (e.target.closest('#q-x, [data-q-
 document.addEventListener('keydown', (e) => { if (e.target.id === 'q' && e.key === 'Escape' && q) { e.preventDefault(); clearQ(); } });
 document.addEventListener('input', (e) => { if (e.target.id === 'q') { q = e.target.value; const pos = e.target.selectionStart; render(); const el = document.getElementById('q'); el.value = q; el.focus(); el.setSelectionRange(pos, pos); } });
 
-LH.DemoBar('LH2 · Learning Report (Đợt 2 · Gói 4)', [
+/* DEMO › Excel file: xem trước file của kỳ và vai đang chọn (Learning Report) hoặc file Export Data của khoá đầu bảng — chỉ để xem mẫu file */
+let demo = null;
+const showFile = (x) => {
+  if (x === 'report') LHX.openPreview(reportModel(), { onClose: () => demo && demo.set('x', 'off') });
+  else if (x === 'data') { const r = compute().rows[0]; const c = r ? r.c : COURSES[0]; LHX.openPreview(LHExport.model({ course: c.title, limited: c.scope === 'Restricted', sched: c.sched, period: per.startsWith('m:') ? per.slice(2) : '' }), { onClose: () => demo && demo.set('x', 'off') }); }
+};
+demo = LH.DemoBar('LH2 · Learning Report (Đợt 2 · Gói 4)', [
   { label: 'Role', key: 'r', options: [['admin', 'Admin L&D'], ['editor', 'Course Creator']] },
   { label: 'Period', key: 'v', options: [['m11', 'Month 11/2026 (current)'], ['m10', 'Month 10/2026 (before release)'], ['w', 'Week 16/11'], ['empty', 'Week 26/10 (release week, no activity)']] },
   { label: 'State', key: 's', options: [['ok', 'Normal'], ['loading', 'Loading'], ['error', 'Load error'], ['xerr', 'Export error']] },
+  { label: 'Excel file', key: 'x', options: [['off', 'Hidden'], ['report', 'Learning Report file'], ['data', 'Learner data file']] },
 ], (st) => {
   role = LH.admRole(st.r);
   loadSeq++; exporting = false; pendingExport = false; failLoad = st.s === 'error'; failExport = st.s === 'xerr';
   view = st.s === 'loading' ? 'loading' : st.s === 'error' ? 'error' : 'ok';
   (({ m11: () => { type = 'month'; per = 'm:2026-11'; }, m10: () => { type = 'month'; per = 'm:2026-10'; }, w: () => { type = 'week'; per = 'w:2026-11-16'; }, empty: () => { type = 'week'; per = 'w:2026-10-26'; } })[st.v] || (() => { type = 'month'; per = 'm:2026-11'; }))(); // link có ?v lạ → về tháng hiện tại
   render();
+  if (st.x && st.x !== 'off') setTimeout(() => showFile(st.x), 0); // sau khi DemoBar trả về (demo đã có)
 });
 </script>
 </body>
