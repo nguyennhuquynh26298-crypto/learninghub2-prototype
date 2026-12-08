@@ -26,12 +26,12 @@
 .cert-sheet__frame { position: absolute; inset: 20px; border: 1px solid rgb(201 162 39 / 0.75); pointer-events: none; }
 .cert-sheet__frame::after { content: ''; position: absolute; inset: 6px; border: 1px solid rgb(201 162 39 / 0.3); }
 /* Thương hiệu + tiêu đề trên dải navy */
-.cert-sheet__brand { position: absolute; left: 0; right: 0; top: 44px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.cert-sheet__brand { position: absolute; left: 0; right: 0; top: 68px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .cert-sheet__brand b { display: inline-flex; align-items: center; font-size: 15px; line-height: 18px; font-weight: 700; letter-spacing: 0.32em; margin-right: -0.32em; color: #fff; }
 .cert-sheet__vi { width: 14px; height: 11px; margin: 0 0.32em 1px 0; flex: none; }
 .cert-sheet__brand span { font-size: 11px; line-height: 14px; font-weight: 500; letter-spacing: 0.2em; margin-right: -0.2em; color: #e2bd57; text-transform: uppercase; }
-.cert-sheet__title { position: absolute; left: 0; right: 0; top: 86px; }
-.cert-sheet .cert-sheet__title h1 { margin: 0; font-size: 54px; line-height: 60px; font-weight: 300; letter-spacing: 0.16em; margin-right: -0.16em; text-transform: uppercase; color: #fff; }
+.cert-sheet__title { position: absolute; left: 0; right: 0; top: 110px; }
+.cert-sheet .cert-sheet__title h1 { margin: 0; font-size: 54px; line-height: 60px; font-weight: 600; letter-spacing: 0.14em; margin-right: -0.14em; text-transform: uppercase; color: #fff; }
 .cert-sheet .cert-sheet__title p { margin: 6px 0 0; font-size: 14px; line-height: 18px; font-weight: 600; letter-spacing: 0.42em; margin-right: -0.42em; text-transform: uppercase; color: #e2bd57; }
 /* Con dấu ở đỉnh chữ V */
 .cert-sheet__seal { position: absolute; left: 50%; top: 236px; width: 124px; height: 124px; margin-left: -62px; filter: drop-shadow(0 6px 10px rgb(10 15 46 / 0.28)); }
