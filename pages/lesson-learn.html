@@ -8,7 +8,10 @@
 <link rel="stylesheet" href="../assets/css/tokens.css?v=1120x"><link rel="stylesheet" href="../assets/css/base.css?v=1120x"><link rel="stylesheet" href="../assets/css/components.css?v=1125sh"><link rel="stylesheet" href="../assets/css/certificate.css?v=1123d"><link rel="stylesheet" href="../assets/css/lh2-wave2.css?v=1125m3">
 <style>
   .learn-stage .player { position: absolute; inset: 0; border-radius: 0; aspect-ratio: auto; }
-  .player__seg { position: absolute; top: 0; bottom: 0; background: rgba(147,150,255,.55); }
+  /* D-221 (03/12, QA Learning Progress Q1): thanh tua một màu như trình phát gốc; phần đã xem tô trên thanh mảnh riêng sát mép dưới video */
+  .player__fill { position: absolute; top: 0; bottom: 0; left: 0; background: rgba(255,255,255,.55); border-radius: 3px; }
+  .player__watched { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.12); }
+  .player__seg { position: absolute; top: 0; bottom: 0; background: var(--primary-500); }
   .player__bar { cursor: pointer; }
   .player__pos { position: absolute; top: -5px; width: 16px; height: 16px; border-radius: 50%; background: var(--c-white); transform: translateX(-50%); }
   .player__time { position: absolute; right: 16px; bottom: 30px; font-size: var(--fs-xs); color: var(--c-border); }
@@ -25,7 +28,7 @@
 <body class="learn-body">
 <!-- LH1 /course/[id]/learn — video · PDF/document · article · quiz intro (ModeSelect) -->
 <div id="app"></div>
-<script src="../assets/js/components.js?v=1130qa"></script>
+<script src="../assets/js/components.js?v=1208seal"></script>
 <script src="../assets/js/data.js?v=1126cn"></script>
 <script src="../assets/js/lh2-wave2.js?v=1126cn"></script>
 <script>
@@ -102,7 +105,8 @@ function renderPlayer() {
   const p = pctSeen();
   const el = document.getElementById('player'); if (!el) return;
   el.innerHTML = `<button type="button" class="player__play" data-player-toggle aria-label="${playing ? 'Pause' : 'Play'}">${playing ? ICON.pause : ICON.play}</button><span class="player__time">${fmt(pos)} / ${fmt(DUR)}</span>
-    <div class="player__bar">${segments().map(([a, b]) => `<i class="player__seg" style="left:${a / DUR * 100}%;width:${(b - a) / DUR * 100}%"></i>`).join('')}<span class="player__pos" style="left:${pos / DUR * 100}%"></span></div>`;
+    <div class="player__bar"><span class="player__fill" style="width:${pos / DUR * 100}%"></span><span class="player__pos" style="left:${pos / DUR * 100}%"></span></div>
+    <div class="player__watched" title="Watched ${p}%" aria-label="Watched parts of this video">${segments().map(([a, b]) => `<i class="player__seg" style="left:${a / DUR * 100}%;width:${(b - a) / DUR * 100}%"></i>`).join('')}</div>`;
   const meter = document.getElementById('meter'); if (!meter) return;
   const done = lessons[CUR] === 'done';
   meter.innerHTML = done ? `<span class="ls ls--done">${ICON.check}</span><b>Completed</b>`

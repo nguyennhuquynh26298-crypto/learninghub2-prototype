@@ -696,16 +696,13 @@ var LH_V = '1119q';
   function certSeal(year) {
     const pts = [];
     for (let i = 0; i < 48; i++) { const r = i % 2 ? 55 : 60, a = (Math.PI * 2 * i) / 48; pts.push(`${(60 + r * Math.sin(a)).toFixed(1)},${(60 - r * Math.cos(a)).toFixed(1)}`); }
-    const leaf = (x, y, rot) => `<ellipse cx="${x}" cy="${y}" rx="2.4" ry="5.2" transform="rotate(${rot} ${x} ${y})" fill="#e2bd57"/>`;
-    const laurel = (side) => [0, 1, 2, 3, 4].map((k) => { const a = (200 + k * 22) * Math.PI / 180, x = 60 + side * 33 * Math.cos(a) * -1, y = 66 + 33 * Math.sin(a) * -1; return leaf(x.toFixed(1), y.toFixed(1), side * (k * 22 - 20)); }).join('');
     return `<svg class="cert-sheet__seal" viewBox="0 0 120 120" role="img" aria-label="TECHVIFY seal ${esc(year)}">
       <defs><linearGradient id="cs-seal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8c"/><stop offset=".5" stop-color="#c9a227"/><stop offset="1" stop-color="#9c7a18"/></linearGradient></defs>
       <polygon points="${pts.join(' ')}" fill="url(#cs-seal)"/>
       <circle cx="60" cy="60" r="47" fill="#0f1845" stroke="#f2d27a" stroke-width="2"/>
       <circle cx="60" cy="60" r="41" fill="none" stroke="#c9a227" stroke-width=".8" stroke-dasharray="2 2.4"/>
-      ${laurel(1)}${laurel(-1)}
-      <g transform="translate(42 33) scale(1.125)" fill="#ffffff"><polygon points="0,0 25.2,0 22.26,4.6 2.94,4.6"/><polygon points="27.4,0 32,0 29.06,4.6 24.46,4.6"/><polygon points="4.1,6.4 9.6,6.4 16,16.4 22.4,6.4 27.9,6.4 16,25"/></g>
-      <text x="60" y="84" text-anchor="middle" font-family="Inter, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5" fill="#f2d27a">${esc(year)}</text>
+      <g transform="translate(42 33.95) scale(1.125)" fill="#ffffff"><polygon points="0,0 25.2,0 22.26,4.6 2.94,4.6"/><polygon points="27.4,0 32,0 29.06,4.6 24.46,4.6"/><polygon points="4.1,6.4 9.6,6.4 16,16.4 22.4,6.4 27.9,6.4 16,25"/></g>
+      <text x="60" y="86.05" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" letter-spacing="1.5" fill="#f2d27a">${esc(year)}</text>
     </svg>`;
   }
   function CertificateSheet({ learnerName, courseTitle, completedAt, certificateNumber }) {

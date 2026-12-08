@@ -11,13 +11,18 @@
       </div>
       ${Button({ label: 'Continue Learning', size: 'sm', attrs: `onclick="location.href='${LH.App.mode ? LH.App.courseHref(c.title) : 'test-start.html'}'"` })}</div>`;
   }
+  /* Demo ?ov=1: học viên đang học hơn 3 khoá tự chọn từ trước khi phát hành (BR-ENR-09). */
+  const OVER = [{ title: 'Docker Fundamentals', progress: 64 }, { title: 'SQL for Analysts', progress: 30 }, { title: 'Agile Scrum Basics', progress: 12 }];
   function open({ target, courses }) {
-    const list = courses.filter((c) => (!c.st || c.st === 'learning') && c.title !== target).slice(0, LIMIT);
+    let list = courses.filter((c) => (!c.st || c.st === 'learning') && c.title !== target);
+    if (new URLSearchParams(location.search).has('ov')) list = [...list, ...OVER];
+    /* D-220: tiêu đề hiện số thật x/3 (khớp "In progress: x/3 elective courses"), liệt kê mọi khoá tự chọn đang học; dài thì cuộn trong popup. */
+    const n = Math.max(list.length, LIMIT);
     document.getElementById('m-limit')?.remove();
     document.body.insertAdjacentHTML('beforeend', Modal({ id: 'm-limit', size: 'md', icon: 'alert', iconTone: 'warning',
-      title: `You're taking ${LIMIT}/${LIMIT} elective courses`,
+      title: `You're taking ${n}/${LIMIT} elective courses`,
       desc: 'Complete a course to enroll in a new one. Mandatory courses don\'t count toward this limit.',
-      body: `<div class="stack gap-8">${list.map(row).join('')}</div>`,
+      body: `<div class="stack gap-8" style="max-height:320px;overflow-y:auto">${list.map(row).join('')}</div>`,
       foot: Button({ label: 'Close', variant: 'secondary', attrs: 'data-close' }) }));
   }
   window.LHEnroll = { open, LIMIT, toast };

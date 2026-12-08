@@ -135,7 +135,7 @@ main > .rp-sec + .rp-sec { margin-top: -4px; }
   <section class="rp-sec"><div id="kpis"></div></section>
   <section class="rp-sec"><div class="rp-sec__h rp-tbl-h"><h2>By Course <span class="rp-count" id="q-count" aria-live="polite"></span></h2><label class="rp-filter"><span class="rp-filter__ic" id="q-ic" aria-hidden="true"></span><input id="q" type="search" placeholder="Filter by course name" aria-label="Filter courses in this table" autocomplete="off" maxlength="100"><button type="button" class="rp-filter__x" id="q-x" aria-label="Clear filter" hidden></button></label></div><div class="adm-card" id="table"></div></section>
 </main>
-<script src="../assets/js/components.js?v=1130qa"></script>
+<script src="../assets/js/components.js?v=1208seal"></script>
 <script src="../assets/js/data.js?v=1126cn"></script>
 <script src="../assets/js/xlsx-file.js?v=1201y"></script>
 <script src="../assets/js/export-modal.js?v=1201y"></script>
@@ -374,7 +374,7 @@ function render() {
   /* Mỗi chỉ số: tên (rê chuột thấy tên đầy đủ + công thức) → giá trị; "—" rê chuột thấy lý do */
   const lab = (label, tip, full = '', note = '') => `<span class="rp-l" tabindex="0">${esc(label)}<span class="rp-tip" role="tooltip">${full ? `<b>${esc(full)}</b>` : ''}${esc(tip)}${note ? `<span class="rp-tip__n">${esc(note)}</span>` : ''}</span></span>`;
   const T = {
-    total: 'Courses in Published status at the cut-off date, including courses past End Date. Draft, Closed and Unpublished courses are not counted.',
+    total: 'Courses in Published status at the cut-off date, including courses past End Date. Draft and Unpublished courses are not counted.',
     newC: 'Courses published for the first time in the period. Re-publishing after Unpublish does not count.',
     mand: 'Courses in Total Course marked Mandatory Course and not past End Date at the cut-off date. A Mandatory Course with no End Date is still in effect.',
     util: 'Courses in use in the period ÷ Total Course × 100. In use = at least 1 new enrollment or at least 1 active learner in the period. Only courses in Total Course are counted, so the rate never exceeds 100%.',

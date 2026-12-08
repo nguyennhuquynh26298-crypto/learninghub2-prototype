@@ -64,7 +64,7 @@
     <div class="adm-card" id="tbl"></div>
   </section>
 </main>
-<script src="../assets/js/components.js?v=1130qa"></script>
+<script src="../assets/js/components.js?v=1208seal"></script>
 <script src="../assets/js/data.js?v=1126cn"></script>
 <script src="../assets/js/xlsx-file.js?v=1201x"></script>
 <script src="../assets/js/export-modal.js?v=1201y"></script>
@@ -79,14 +79,14 @@ const $ = (id) => document.getElementById(id);
 const P = new URLSearchParams(location.search);
 const COURSE = P.get('t') || 'AI Agent Engineering';
 const QUIZZES = ['Test Domain 1 · Agent architecture', 'Test Domain 2 · Tool design & MCP', 'Final Exam'];
-const ST = { progress: ['In Progress', 'info'], done: ['Completed', 'published'], failed: ['Failed', 'pending'], removed: ['Access Removed', 'draft'], unenrolled: ['Unenrolled', 'neutral'], closed: ['Closed', 'neutral'], none: ['Not Enrolled', 'neutral'] };
+const ST = { progress: ['In Progress', 'info'], done: ['Completed', 'published'], failed: ['Failed', 'pending'], removed: ['Access Removed', 'draft'], lost: ['Access Removed', 'draft'], unenrolled: ['Unenrolled', 'neutral'], closed: ['Closed', 'neutral'], none: ['Not Enrolled', 'neutral'] };
 const PAGE = 8;
 const SEED = [
   ['Nguyễn Văn An', 'Development', 100, '02/10/2026'], ['Trần Thị Bích', 'QA', 100, '02/10/2026'], ['Lê Minh Châu', 'Development', 72, '03/10/2026', 'failed'],
   ['Phạm Quốc Dũng', 'DevOps', 45, '05/10/2026'], ['Hoàng Thu Hà', 'L&D', 100, '05/10/2026'], ['Vũ Đức Huy', 'Development', 0, '08/10/2026'],
   ['Đặng Ngọc Lan', 'QA', 18, '08/10/2026', 'removed'], ['Bùi Thanh Long', 'BA', 100, '10/10/2026'], ['Đỗ Thị Mai', 'HR', 12, '12/10/2026', 'unenrolled'],
   ['Ngô Gia Nam', 'Development', 60, '14/10/2026'], ['Dương Phương Oanh', 'BA', 88, '15/10/2026', 'failed'], ['Lý Hoàng Phúc', 'DevOps', 0, '20/10/2026'],
-  ['Mai Anh Quân', 'Development', 100, '21/10/2026'], ['Trịnh Thảo Vy', 'QA', 33, '25/10/2026'],
+  ['Mai Anh Quân', 'Development', 100, '21/10/2026'], ['Trịnh Thảo Vy', 'QA', 33, '25/10/2026'], ['Hồ Minh Khang', 'DevOps', 25, '06/10/2026', 'lost'],
   ['Phan Minh Tú', 'QA', 0, '—', 'none'], ['Cao Thị Yến', 'Design', 0, '—', 'none'],
 ];
 /* Source (Course Audience 3.4, D-191): khoá Restricted chọn job title UI/UX Designer, phòng QA, Development, BA + vài cá nhân.
@@ -123,7 +123,7 @@ function kpis() {
   /* 25/11 rà UI: thẻ chỉ số chỉ còn nhãn + số (Course Audience 3.4); câu giải thích chuyển vào chú thích rê chuột */
   const card = (key, label, value, sub, icon, tone) => `<button type="button" class="kpi-card kpi-card--trend ${tone ? 'kpi-card--' + tone : ''} ${st === key ? 'is-active' : ''}" data-kpi="${key}" aria-pressed="${st === key}" title="${sub}">
     <span class="kpi-card__text"><span class="kpi-card__label">${label}</span><span class="kpi-card__value">${value}</span></span><span class="kpi-card__ic">${ICON[icon]}</span></button>`;
-  $('kpis').innerHTML = card('all', 'Total Learners', tot, 'Learners with access to this course', 'usersRound', '')
+  $('kpis').innerHTML = card('all', 'Total Learners', tot, 'Everyone in this list except Excluded', 'usersRound', '')
     + card('done', 'Completed', n('done'), `${tot ? Math.round(n('done') / tot * 100) : 0}% completion rate`, 'award', 'success')
     + card('progress', 'In Progress', n('progress'), 'Enrolled, not finished yet', 'play', 'info')
     + card('failed', 'Failed', n('failed'), 'Used all 3 exam attempts without passing', 'x', 'warning');
@@ -136,6 +136,8 @@ function quizSub(r) {
 function actions(r, i) {
   /* Excluded: chỉ còn Re-add (BR-AUD-06). Dòng còn quyền: Reopen Attempts (Failed) hiện ngoài; Unenroll + Remove trong menu dòng */
   if (r.status === 'removed') return `<button type="button" class="btn-cta btn-cta--outline btn-cta--sm" data-readd="${i}">Re-add</button>`;
+  /* D-221: mất quyền do thu hẹp đối tượng / THRM — không có thao tác trên dòng; trả quyền bằng cách sửa tab Audience */
+  if (r.status === 'lost') return '';
   const items = [];
   if (r.status === 'failed') items.push({ label: 'Reopen Attempts', icon: 'repeat', attrs: `data-reopen="${i}"` });
   if (r.status === 'progress') items.push({ label: 'Unenroll', icon: 'logout', attrs: `data-unenroll="${i}"` });
